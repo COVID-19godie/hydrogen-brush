@@ -1,0 +1,96 @@
+# Hydrogen Brush — 会用物理笔刷、能交给人接着画的 AI 绘画引擎
+
+> **Built & Painted by Hydrogen** — 基于 `libmypaint` 物理笔刷引擎、对比度像素级分区上色、赛璐珞防穿模算法与 `.ora` 开放分层工程协议的 AI 绘画系统。AI 画完的每一张作品，人类画师都可以直接在 Krita / MyPaint / GIMP 中打开继续精修，甚至再交回给 AI 续画。
+
+---
+
+## ✨ 精选画风展示（全部由 Hydrogen 驱动绘制）
+
+| 国风墨韵 (`chinese_ink`) | 彩铅叠色 (`colored_pencil`) |
+| :---: | :---: |
+| ![chinese_ink](docs/showcase/chinese_ink.png) | ![colored_pencil](docs/showcase/colored_pencil.png) |
+| **写意柿子 · 叶子洇墨与自然叶脉** | **草莓奶油纸杯蛋糕 · 彩铅排线与立体奶油** |
+
+| 赛璐珞平涂 (`cel_shading`) | 没骨水彩 (`boneless_watercolor`) |
+| :---: | :---: |
+| ![cel_shading](docs/showcase/cel_shading.png) | ![boneless_watercolor](docs/showcase/boneless_watercolor.png) |
+| **赛璐珞少女 · 像素级分区 + 高光断线/眉发防穿模** | **没骨水彩 · 湿画晕染与多层叠加** |
+
+---
+
+## 🧠 核心原理与技术亮点
+
+1. **真实物理笔刷引擎 (`libmypaint` C Bridge)**
+   - 通过 `engine/_mypaint_bridge.c` 封装 `libmypaint` 物理笔刷动力学，配合 `engine/mypaint_canvas.py` 支持水墨洇染 (`wash` / `ink_wash`)、彩铅排线 (`pencil`)、水彩湿叠、赛璐珞平涂与空气感阴影 (`flat_cel` / `airbrush`)，并实时记录每一笔的渲染过程生成延时摄影 (`timelapse.mp4`)。
+
+2. **对比度像素级封闭分区 (`analyze-ref` + `c.selection("region")`)**
+   - 针对纯线稿输入，先等比自适应置入透明顶层线稿（保留抗锯齿深色墨线），再通过对比度与连通域边界闭合算法自动提取最多 64 个闭合色块区域并缓存 `1px` 羽化掩码。
+   - AI 只需调用 `c.selection("region", id=...)` 或 `ids=[...]`，即可像“寻迹小车”一样把颜色精准锁在对应区域内，彻底告别涂出线外的问题。
+
+3. **赛璐珞防穿模算法 (`apply_cel_anti_clipping`)**
+   - 在渲染合成阶段自动执行两项动漫专业处理：
+     - **高光断线**：当 `stage="highlight"` 高光笔触经过线稿时，自动将线稿在该区域的透明度衰减至 `18%`，呈现通透的呼吸感；
+     - **眉发半透**：在头发与眉毛/额头交叠区域自动将线稿透明度柔和衰减至 `42%`，实现动漫常见的“透眉”效果而不死黑穿模。
+
+4. **AI 画完、人接着修的 `.ora` 双向接力 (`OpenRaster`)**
+   - 每次绘制都会导出标准分层的 `project.ora`（包含 `background`、`base_paint`、`shadow`、`highlight`、`lineart` 等独立图层）。
+   - 人类画师可用 **Krita / MyPaint / GIMP** 直接打开 `project.ora` 修改任意图层；保存后还可以通过 `--from-ora` 重新导入画室让 AI 接着继续画。
+
+---
+
+## 🚀 快速开始
+
+### 环境准备
+
+```bash
+# 同步 Python 依赖
+uv sync
+
+# 编译 libmypaint 桥接动态库（macOS / Linux）
+# 需确保系统已安装 libmypaint, json-c, glib-2.0
+```
+
+### 常用 CLI 命令 (`brush_cli.py`)
+
+```bash
+# 1. 启动常驻画室 Daemon
+uv run python engine/daemon.py
+
+# 2. 创建指定画风的绘画会话（支持 chinese_ink / colored_pencil / cel_shading / boneless_watercolor）
+uv run python brush_cli.py init my_session --width 1280 --height 720 --style cel_shading
+
+# 3. 置入线稿参考并执行对比度分区分析
+uv run python brush_cli.py reference my_session path/to/lineart.png --mode lineart
+uv run python brush_cli.py analyze-ref my_session
+
+# 4. 从人类画师修改后的 .ora 工程恢复会话继续绘制
+uv run python brush_cli.py init resumed_session --from-ora path/to/project.ora
+
+# 5. 导出最终成图、.ora 分层工程与延时摄影
+uv run python brush_cli.py render my_session
+```
+
+---
+
+## 📁 目录结构
+
+```text
+hydrogen-brush/
+├── brush_cli.py                # 命令行画室客户端
+├── engine/
+│   ├── _mypaint_bridge.c       # libmypaint C 桥接层
+│   ├── mypaint_canvas.py       # 多图层物理画布、分区选区、防穿模与 .ora 读写
+│   ├── daemon.py               # 常驻 HTTP 画室服务
+│   ├── timelapse.py            # 逐帧延时摄影生成
+│   └── ...
+├── docs/showcase/              # 4 种画风代表作展示图
+├── skills/brush-painter/       # Agent 绘画工作流规范 (SKILL.md)
+├── assets/                     # 笔刷预设与参考资源
+└── pyproject.toml              # uv 依赖配置
+```
+
+---
+
+## 🤝 致谢
+
+本项目引擎架构、画风预设、算法优化与展示作品均由 **Hydrogen** 协同完成。
