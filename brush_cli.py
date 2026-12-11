@@ -10,6 +10,13 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+import sys
+
+ROOT_DIR = Path(__file__).resolve().parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from engine.style_loader import list_styles
 from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -110,8 +117,10 @@ def main() -> None:
     p_init.add_argument("--height", type=int, default=1024)
     p_init.add_argument("--bg", help="Background RGB as R,G,B (default 244,240,232)")
     p_init.add_argument("--grain", type=float, default=0.25, help="Canvas linen/paper grain 0..1 (default 0.25)")
-    p_init.add_argument("--style", choices=["boneless_watercolor", "chinese_ink", "colored_pencil", "cel_shading"], default=None, help="Curated art style preset")
+    p_init.add_argument("--style", choices=list_styles(), default=None, help="Curated art style preset")
     p_init.add_argument("--from-ora", default=None, help="Resume/load a multi-layer .ora project edited by a human artist")
+    p_init.add_argument("--mode", dest="workflow_mode", default="free", help="Workflow mode (free/lineart/photo/copy/sketch_refine/relight/style_transfer)")
+    p_init.add_argument("--instruction", default=None, help="Optional natural-language creative instruction for the workflow mode")
 
     # layers
     sub.add_parser("layers", help="List layers in current session")
@@ -141,8 +150,14 @@ def main() -> None:
         "palette",
         "fill_shape",
         "light_volume",
+        "set_light",
+        "shade_region",
+        "shade_regions",
+        "glow",
+        "mode",
         "impasto",
         "watercolor_bleed",
+        "ink_wash",
         "reference",
         "mix",
         "batch_script",
@@ -164,10 +179,12 @@ def main() -> None:
     p_undo.add_argument("--count", type=int, default=1)
     p_undo.add_argument("--note", default="")
 
-    # analyze-ref / segment-ref
+    # analyze-ref / segment-ref / photo-lighting
     p_aref = sub.add_parser("analyze-ref", help="Extract limited OIL_PIGMENTS palette & structural contours from reference")
     p_aref.add_argument("--colors", type=int, default=8)
     p_aref.add_argument("--contours", type=int, default=24)
+
+    sub.add_parser("photo-lighting", help="Decompose loaded photo into Albedo, Shading, and 4 Notan lighting zones")
 
     p_sref = sub.add_parser("segment-ref", help="Run FastSAM-s ONNX on reference to get semantic foreground/midground masks")
     p_sref.add_argument("--conf", type=float, default=0.35)
@@ -185,14 +202,24 @@ def main() -> None:
 
     # region
     p_reg = sub.add_parser("region", help="Render zoomed crop PNG and print path")
-    p_reg.add_argument("--x0", type=float, required=True)
-    p_reg.add_argument("--y0", type=float, required=True)
-    p_reg.add_argument("--x1", type=float, required=True)
-    p_reg.add_argument("--y1", type=float, required=True)
+    p_reg.add_argument("--x0", type=float)
+    p_reg.add_argument("--y0", type=float)
+    p_reg.add_argument("--x1", type=float)
+    p_reg.add_argument("--y1", type=float)
+    p_reg.add_argument("--region-id", type=int, help="Auto-crop to analyzed region mask ID (e.g. 5)")
     p_reg.add_argument("--guides", action="store_true")
     p_reg.add_argument("--grid", action="store_true", help="Overlay 0..1 coordinate ruler grid")
     p_reg.add_argument("--out-dim", type=int, default=768)
     p_reg.add_argument("--out", help="Custom PNG output path")
+
+    # qa-log
+    p_qa = sub.add_parser("qa-log", help="Log critic verdict & repair action into qa_history.jsonl")
+    p_qa.add_argument("--verdict", choices=["pass", "warn", "fail"], default="pass")
+    p_qa.add_argument("--issue", default="", help="Detected visual defect")
+    p_qa.add_argument("--repair", default="", help="Planned or applied repair action")
+    p_qa.add_argument("--score", type=float, help="Optional critic score (0..100)")
+    p_qa.add_argument("--region-id", type=int, help="Optional region ID")
+    p_qa.add_argument("--stage", help="Optional painting stage name")
 
     # finish
     p_fin = sub.add_parser("finish", help="Export final.png, with_guides.png, timelapse.mp4, trace.json")
@@ -223,6 +250,8 @@ def main() -> None:
                 "grain": args.grain,
                 "style": args.style,
                 "from_ora": args.from_ora,
+                "workflow_mode": args.workflow_mode,
+                "instruction": args.instruction,
             },
         )
         SESSIONS_ROOT.mkdir(parents=True, exist_ok=True)
@@ -275,8 +304,14 @@ def main() -> None:
         "palette",
         "fill_shape",
         "light_volume",
+        "set_light",
+        "shade_region",
+        "shade_regions",
+        "glow",
+        "mode",
         "impasto",
         "watercolor_bleed",
+        "ink_wash",
         "reference",
         "mix",
         "batch_script",
@@ -289,6 +324,8 @@ def main() -> None:
         res = _http_json("POST", f"/sessions/{sid}/{args.cmd}", payload, timeout=180.0)
     elif args.cmd == "analyze-ref":
         res = _http_json("POST", f"/sessions/{sid}/analyze_ref", {"n_colors": args.colors, "n_contours": args.contours})
+    elif args.cmd == "photo-lighting":
+        res = _http_json("POST", f"/sessions/{sid}/photo_lighting", {}, timeout=120.0)
     elif args.cmd == "segment-ref":
         res = _http_json("POST", f"/sessions/{sid}/segment_ref", {"conf_thresh": args.conf, "max_masks": args.max_masks})
     elif args.cmd == "checkpoint":
@@ -318,10 +355,24 @@ def main() -> None:
                 "y0": args.y0,
                 "x1": args.x1,
                 "y1": args.y1,
+                "region_id": args.region_id,
                 "include_guides": args.guides,
                 "out_dim": args.out_dim,
                 "grid": args.grid,
                 "out_path": args.out,
+            },
+        )
+    elif args.cmd == "qa-log":
+        res = _http_json(
+            "POST",
+            f"/sessions/{sid}/qa-log",
+            {
+                "verdict": args.verdict,
+                "issue": args.issue,
+                "repair": args.repair,
+                "score": args.score,
+                "region_id": args.region_id,
+                "stage": args.stage,
             },
         )
     elif args.cmd == "finish":

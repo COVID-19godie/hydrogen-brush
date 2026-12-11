@@ -13,6 +13,7 @@ import cv2
 from PIL import Image, ImageDraw
 
 from engine.canvas_board import TimelineFrame
+from engine.style_loader import get_all_style_presets, get_base_layers, get_engine_tuning, resolve_style_brush
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SO_PATH = ROOT_DIR / "engine" / "_mypaint_bridge.so"
@@ -60,100 +61,8 @@ OIL_PIGMENTS: dict[str, list[int]] = {
 }
 
 
-# Curated art style presets for LLM style selection (`--style <name>`)
-STYLE_PRESETS: dict[str, dict[str, Any]] = {
-    "boneless_watercolor": {
-        "label": "没骨水彩 (Boneless Watercolor)",
-        "bg_color": [250, 247, 240],
-        "paper_style": "watercolor",
-        "grain": 0.45,
-        "recommended_brushes": ["wash", "smudge_paint", "blend_paint", "calligraphy", "pencil (fine <=3px)", "dry_brush (fine <=3.5px)"],
-        "avoid_brushes": ["dry_brush (>=8px speckles)", "watercolor (confetti scatter)", "fan_brush"],
-        "palette": {
-            "paper_highlight": [250, 247, 240],
-            "warm_amber": [248, 174, 48],
-            "vermilion": [204, 58, 18],
-            "celadon": [186, 214, 218],
-            "cobalt_slate": [74, 118, 140],
-            "sap_green": [128, 168, 66],
-            "forest_green": [58, 96, 38],
-            "shadow_lavender": [158, 162, 182],
-        },
-        "rules": "Keep `construction` hidden in final.png. Use feathered `selection` + `wash` / `smudge_paint` for smooth volumes, tapered strokes along leaf midribs, and `watercolor_bleed` for wet pigment edges.",
-    },
-    "chinese_ink": {
-        "label": "国风墨韵 (Chinese Ink Wash · 复用《归鞘》笔法)",
-        "bg_color": [244, 238, 224],
-        "paper_style": "watercolor",
-        "grain": 0.38,
-        "recommended_brushes": ["calligraphy (钉头起笔/鼠尾出锋)", "smudge_paint (三矾九染淡墨晕染)", "dry_brush (<=3.5px 细飞白枯笔)", "pencil (<=2px 游丝铁线)", "watercolor_bleed (破墨湿染)"],
-        "avoid_brushes": ["dry_brush (>=8px)", "watercolor", "fan_brush", "impressionism"],
-        "palette": {
-            "jiao_mo_charred": [20, 22, 23],
-            "nong_mo_thick": [48, 50, 52],
-            "zhong_mo_medium": [82, 84, 86],
-            "dan_mo_light": [145, 145, 142],
-            "qing_mo_pale": [195, 194, 188],
-            "hua_qing_indigo": [52, 82, 118],
-            "zhe_shi_ochre": [156, 94, 58],
-            "zhu_sha_cinnabar": [198, 62, 38],
-        },
-        "rules": "Emulate 《归鞘》 ink_brush_engine: start strokes with a confident nail-head press (0.85->0.55->0.15 rat-tail lift), layer dilute ink (`smudge_paint` / `wash` in selection) with generous Xuan paper breathing room (留白), and reserve color for 1-2 poetic accents (cinnabar/ochre/indigo).",
-    },
-    "cel_shading": {
-        "label": "Cel Shading Anime (赛璐珞平涂)",
-        "bg_color": [252, 252, 255],
-        "paper_style": "none",
-        "grain": 0.0,
-        "recommended_brushes": [
-            "calligraphy (平涂铺底/利落二分暗部)",
-            "smudge_paint (高饱和顺滑铺色)",
-            "pencil (1.6-2.6px 清晰干净线稿)",
-            "eraser (锐利高光/发丝反光)",
-        ],
-        "avoid_brushes": ["watercolor", "fan_brush", "splash", "charcoal", "dry_brush (>=8px)", "watercolor_bleed"],
-        "palette": {
-            "line_indigo": [44, 36, 56],
-            "skin_base": [254, 226, 206],
-            "skin_shadow": [228, 174, 166],
-            "blush_coral": [244, 138, 132],
-            "hair_sky": [98, 164, 232],
-            "hair_shadow": [58, 94, 172],
-            "ribbon_crimson": [226, 72, 92],
-            "ribbon_shadow": [156, 38, 68],
-            "cloth_white": [242, 246, 254],
-            "cloth_shadow": [182, 196, 228],
-        },
-        "rules": "Crisp cel-shaded anime illustration. Use tight `selection(..., feather_px=0.5)` + solid `calligraphy`/`smudge_paint` fills for clean flat base colors, then add sharp 2-tone hue-shifted cel shadows (never muddy gray/black!) and crisp `calligraphy`/`eraser` rim lights & hair shine bands. Finish with clean varied-pressure `pencil` (1.6-2.4px) lineart on top. NEVER use `charcoal`, `hatch`, or `watercolor_bleed`.",
-    },
-    "colored_pencil": {
-        "label": "Colored Pencil Illustration (彩铅叠色)",
-        "bg_color": [250, 247, 241],
-        "paper_style": "watercolor",
-        "grain": 0.45,
-        "recommended_brushes": [
-            "pencil (2-4.5px 叠色排线/轮廓)",
-            "hatch (弧形排线塑形)",
-            "charcoal (<=6px 纸纹颗粒感)",
-            "smudge_paint (轻度揉擦压实/混色)",
-            "eraser (提亮高光/细毛发)",
-        ],
-        "avoid_brushes": ["watercolor", "fan_brush", "splash", "dry_brush (>=8px)", "watercolor_bleed"],
-        "palette": {
-            "paper_ivory": [250, 247, 241],
-            "warm_cream": [244, 226, 188],
-            "apricot_peach": [236, 166, 128],
-            "coral_red": [212, 84, 78],
-            "burnt_sienna": [158, 78, 56],
-            "sage_green": [118, 152, 102],
-            "deep_olive": [66, 94, 58],
-            "cerulean_sky": [96, 158, 204],
-            "violet_shadow": [92, 74, 124],
-            "dark_sepia": [62, 46, 42],
-        },
-        "rules": "Light-to-dark colored pencil layering (never pure black [0,0,0] for shadows — layer violet/sepia/olive over warm bases). Build translucent form with directional curved `hatch` and `pencil` (2.0-4.5px) letting paper tooth show through light tones; burnish focal midtones gently with `smudge_paint`; lift crisp specular highlights with `eraser`. NEVER call `watercolor_bleed`.",
-    },
-}
+# Curated art style presets loaded dynamically from skills/brush-painter/styles/*/config.json
+STYLE_PRESETS: dict[str, dict[str, Any]] = get_all_style_presets()
 
 
 # Calibrated brush role tiers (from brush_swatches.png empirical testing)
@@ -201,6 +110,9 @@ def _resolve_brush_role(brush_type: str, size_px: float | None, role: str | None
 # libmypaint setting enum IDs (from mypaint-brush-settings-gen.h)
 SETTING_OPAQUE = 0
 SETTING_RADIUS_LOGARITHMIC = 3
+SETTING_HARDNESS = 4
+SETTING_DABS_PER_BASIC_RADIUS = 6
+SETTING_DABS_PER_ACTUAL_RADIUS = 7
 SETTING_COLOR_H = 20
 SETTING_COLOR_S = 21
 SETTING_COLOR_V = 22
@@ -450,6 +362,16 @@ def _blend_layer(base_rgb: np.ndarray, layer_rgba: np.ndarray, mix_mode: str, op
         blended = np.minimum(base_rgb, src)
     elif mix_mode == "lighten":
         blended = np.maximum(base_rgb, src)
+    elif mix_mode == "add":
+        blended = np.clip(base_rgb + src, 0.0, 1.0)
+    elif mix_mode == "color_dodge":
+        blended = np.clip(base_rgb / np.maximum(0.02, 1.0 - src), 0.0, 1.0)
+    elif mix_mode == "soft_light":
+        blended = np.where(
+            src <= 0.5,
+            base_rgb - (1.0 - 2.0 * src) * base_rgb * (1.0 - base_rgb),
+            base_rgb + (2.0 * src - 1.0) * (np.sqrt(np.clip(base_rgb, 0.0, 1.0)) - base_rgb),
+        )
     else:
         blended = src
 
@@ -521,15 +443,29 @@ class MyPaintCanvas:
         self.palette_info: dict[str, Any] | None = None
         self.harmony_lock: bool = False
         self._ref_rgb: np.ndarray | None = None
+        self._ref_sealed_mask: np.ndarray | None = None
         self._ref_path: str | None = None
         self._ref_analysis: dict[str, Any] | None = None
         self._region_masks: dict[int, np.ndarray] = {}
+        self._zone_masks: dict[str, np.ndarray] = {}
+        self._photo_lighting: dict[str, Any] | None = None
         self._lineart_orig_rgba: np.ndarray | None = None
         self._highlight_mask: np.ndarray | None = None
+        self._brush_warnings: list[str] = []
+        self.light_config: Any | None = None
+        from .modes import resolve_workflow_mode
+        self.workflow_mode: dict[str, Any] = resolve_workflow_mode("free")
 
         self.create_layer("background", mix_mode="normal", opacity=1.0)
         _BRIDGE.mp_layer_fill_rgba(self.layers[0].ptr, bg_color[0], bg_color[1], bg_color[2], 255)
         self.create_layer("construction", mix_mode="normal", opacity=1.0)
+        for bl in get_base_layers(style):
+            self.create_layer(
+                bl["name"],
+                mix_mode=bl["mix_mode"],
+                opacity=bl["opacity"],
+                has_clipping=bl["clip"],
+            )
 
     def set_paper_style(
         self,
@@ -564,6 +500,20 @@ class MyPaintCanvas:
         for ptr in self._brushes.values():
             _LIBMP.mypaint_brush_unref(ptr)
         self._brushes.clear()
+
+    def _resolve_brush(self, brush_type: str, size_px: float | None, role: str | None) -> tuple[str, float | None]:
+        b_type, sz = _resolve_brush_role(brush_type, size_px, role)
+        b_type, sz, warn = resolve_style_brush(self.style, b_type, sz)
+        if warn:
+            self._brush_warnings.append(warn)
+        return b_type, sz
+
+    def pop_brush_warnings(self) -> list[str]:
+        if not self._brush_warnings:
+            return []
+        out = list(dict.fromkeys(self._brush_warnings))
+        self._brush_warnings.clear()
+        return out
 
     def _get_brush(self, name: str) -> int:
         if name not in self._brushes:
@@ -878,7 +828,7 @@ class MyPaintCanvas:
         role: str | None = None,
         sketch: bool = False,
     ) -> int:
-        brush_type, size_px = _resolve_brush_role(brush_type, size_px, role)
+        brush_type, size_px = self._resolve_brush(brush_type, size_px, role)
         idx = self._find_idx(layer)
         if idx < 0:
             self.create_layer(layer)
@@ -893,6 +843,8 @@ class MyPaintCanvas:
         brush_ptr = self._get_brush("blend_paint" if is_eraser else brush_type)
         base_rad = _LIBMP.mypaint_brush_get_base_value(brush_ptr, SETTING_RADIUS_LOGARITHMIC)
         base_op = _LIBMP.mypaint_brush_get_base_value(brush_ptr, SETTING_OPAQUE)
+        base_hard = _LIBMP.mypaint_brush_get_base_value(brush_ptr, SETTING_HARDNESS)
+        base_dabs = _LIBMP.mypaint_brush_get_base_value(brush_ptr, SETTING_DABS_PER_BASIC_RADIUS)
 
         drawn = 0
         for s_idx, st in enumerate(strokes):
@@ -914,6 +866,28 @@ class MyPaintCanvas:
                 _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_OPAQUE, float(_clamp01(op)))
             else:
                 _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_OPAQUE, float(base_op))
+
+            # Anti-dot / style-specific tuning from style config.json or explicit overrides
+            dabs_override = st.get("dabs_per_radius")
+            hard_override = st.get("hardness")
+            tuning = get_engine_tuning(self.style, brush_type)
+            if dabs_override is not None:
+                _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_DABS_PER_BASIC_RADIUS, float(dabs_override))
+            elif "min_dabs_per_basic_radius" in tuning:
+                _LIBMP.mypaint_brush_set_base_value(
+                    brush_ptr, SETTING_DABS_PER_BASIC_RADIUS, float(max(base_dabs, tuning["min_dabs_per_basic_radius"]))
+                )
+            else:
+                _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_DABS_PER_BASIC_RADIUS, float(base_dabs))
+
+            if hard_override is not None:
+                _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_HARDNESS, float(_clamp01(hard_override)))
+            elif "max_hardness" in tuning:
+                _LIBMP.mypaint_brush_set_base_value(
+                    brush_ptr, SETTING_HARDNESS, float(min(base_hard, tuning["max_hardness"]))
+                )
+            else:
+                _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_HARDNESS, float(base_hard))
 
             raw_pts: list[tuple[float, float, float]] = []
             if "bezier" in st and st["bezier"]:
@@ -990,6 +964,8 @@ class MyPaintCanvas:
         # Restore preset defaults so next call starts clean
         _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_RADIUS_LOGARITHMIC, float(base_rad))
         _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_OPAQUE, float(base_op))
+        _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_HARDNESS, float(base_hard))
+        _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_DABS_PER_BASIC_RADIUS, float(base_dabs))
         self.capture_frame(stage, layer, note or f"{brush_type} on {layer} ({drawn} strokes)")
         return drawn
 
@@ -1016,7 +992,7 @@ class MyPaintCanvas:
         role: str | None = None,
     ) -> int:
         """Draw directional or cross-hatched curved shading strokes inside a region (x, y center; w, h size in 0..1)."""
-        brush_type, size_px = _resolve_brush_role(brush_type, size_px, role)
+        brush_type, size_px = self._resolve_brush(brush_type, size_px, role)
         rng = random.Random(seed)
         angles = [angle_deg] + ([angle_deg + 72.0] if cross else [])
         strokes: list[dict[str, Any]] = []
@@ -1085,7 +1061,7 @@ class MyPaintCanvas:
         role: str | None = None,
     ) -> int:
         """Draw flowing organic strands (hair, grass, fabric folds, fur, ripples) from (x0,y0) to (x1,y1)."""
-        brush_type, size_px = _resolve_brush_role(brush_type, size_px, role)
+        brush_type, size_px = self._resolve_brush(brush_type, size_px, role)
         rng = random.Random(seed)
         dx, dy = x1 - x0, y1 - y0
         dist = max(1e-4, math.hypot(dx, dy))
@@ -1158,7 +1134,7 @@ class MyPaintCanvas:
         role: str | None = None,
     ) -> int:
         """Draw organic painterly oil brushstrokes (varied length, curvature, angle jitter) inside a region."""
-        brush_type, size_px = _resolve_brush_role(brush_type, size_px, role)
+        brush_type, size_px = self._resolve_brush(brush_type, size_px, role)
         rng = random.Random(seed)
         base_col = color or [180, 140, 110]
         base_op = 0.78 if opacity is None else float(opacity)
@@ -1338,6 +1314,68 @@ class MyPaintCanvas:
         self.selection_mask = np.clip(acc, 0.0, 1.0)
         cov = float(np.mean(self.selection_mask > 0.05))
         return {"selection_active": True, "region_ids": req_ids, "coverage": round(cov, 4)}
+
+    def set_selection_zone(self, name: str, feather_px: float = 0.0) -> dict[str, Any]:
+        """Select a photo Notan lighting zone ('highlight_zone' / 'light_zone' / 'mid_zone' / 'shadow_zone')."""
+        m = self._zone_masks.get(name)
+        if m is None:
+            raise ValueError(f"Zone '{name}' not found. Run analyze_photo_lighting() first. Available: {list(self._zone_masks.keys())}")
+        acc = m.astype(np.float32)
+        if feather_px > 0.2:
+            k = max(3, int(round(feather_px * 2.0)) | 1)
+            acc = cv2.GaussianBlur(acc, (k, k), sigmaX=feather_px)
+        self.selection_mask = np.clip(acc[..., None] if acc.ndim == 2 else acc, 0.0, 1.0)
+        cov = float(np.mean(self.selection_mask > 0.05))
+        return {"selection_active": True, "zone": name, "coverage": round(cov, 4)}
+
+    def set_selection_sam_point(
+        self,
+        x: float | None = None,
+        y: float | None = None,
+        points: list[list[float]] | None = None,
+        neg_points: list[list[float]] | None = None,
+        feather_px: float = 0.5,
+        clip_to_ink: bool = True,
+    ) -> dict[str, Any]:
+        """Interactive SAM 2.1 point-prompt selection on the loaded reference image."""
+        if self._ref_rgb is None:
+            raise ValueError("No reference image loaded. Call `reference` first.")
+        from engine.region_segmenter import predict_point_mask
+
+        hh, ww = self._ref_rgb.shape[:2]
+        fg_pts: list[tuple[int, int]] = []
+        if x is not None and y is not None:
+            fg_pts.append((max(0, min(ww - 1, int(round(float(x) * ww)))), max(0, min(hh - 1, int(round(float(y) * hh))))))
+        if points:
+            for pt in points:
+                fg_pts.append((max(0, min(ww - 1, int(round(float(pt[0]) * ww)))), max(0, min(hh - 1, int(round(float(pt[1]) * hh))))))
+        if not fg_pts:
+            raise ValueError("Specify `x, y` or `points=[[x, y], ...]` (normalized 0..1) for sam_point selection.")
+        bg_pts: list[tuple[int, int]] = []
+        if neg_points:
+            for pt in neg_points:
+                bg_pts.append((max(0, min(ww - 1, int(round(float(pt[0]) * ww)))), max(0, min(hh - 1, int(round(float(pt[1]) * hh))))))
+
+        mask_b, score = predict_point_mask(self._ref_rgb, fg_pts, bg_pts or None)
+        if clip_to_ink and self._ref_sealed_mask is not None:
+            # Clamp mask to ink walls and keep only the connected component(s) containing the clicked point(s)
+            clamped = (mask_b & (~self._ref_sealed_mask)).astype(np.uint8)
+            num_cc, labels_cc = cv2.connectedComponents(clamped, connectivity=4)
+            keep_ids = {int(labels_cc[py, px]) for px, py in fg_pts} - {0}
+            if keep_ids:
+                mask_b = np.isin(labels_cc, list(keep_ids))
+            else:
+                mask_b = clamped > 0
+
+        acc = cv2.dilate(mask_b.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=1).astype(np.float32)
+        if feather_px > 0.2:
+            k = max(3, int(round(feather_px * 2.0)) | 1)
+            acc = cv2.GaussianBlur(acc, (k, k), sigmaX=feather_px)
+        if acc.ndim == 2:
+            acc = acc[..., None]
+        self.selection_mask = np.clip(acc, 0.0, 1.0)
+        cov = float(np.mean(self.selection_mask > 0.05))
+        return {"selection_active": True, "mode": "sam_point", "coverage": round(cov, 4), "score": round(score, 3)}
 
     def invert_selection(self) -> dict[str, Any]:
         if self.selection_mask is None:
@@ -1531,6 +1569,268 @@ class MyPaintCanvas:
         self._mark_dirty(idx)
         self.capture_frame(stage, layer, note or f"3D体积光影 ({layer})")
 
+    def _ensure_lighting_layer(self, name: str, mix_mode: str = "normal", opacity: float = 1.0, clip: bool = False) -> int:
+        idx = self._find_idx(name)
+        if idx >= 0:
+            return idx
+        # Insert below lineart/construction if present, else at top
+        lineart_idx = self._find_idx("lineart")
+        above_target = None
+        if lineart_idx > 0:
+            above_target = self.layers[lineart_idx - 1].name
+        self.create_layer(name, above_layer=above_target, mix_mode=mix_mode, opacity=opacity, has_clipping=clip)
+        return self._find_idx(name)
+
+    def _alpha_composite_over(self, dst_rgba: np.ndarray, src_rgba: np.ndarray) -> np.ndarray:
+        """Straight-alpha composite src_rgba over dst_rgba (uint8 -> uint8)."""
+        sa = src_rgba[:, :, 3:4].astype(np.float32) / 255.0
+        da = dst_rgba[:, :, 3:4].astype(np.float32) / 255.0
+        out_a = sa + da * (1.0 - sa)
+        s_rgb = src_rgba[:, :, :3].astype(np.float32)
+        d_rgb = dst_rgba[:, :, :3].astype(np.float32)
+        out_rgb = (s_rgb * sa + d_rgb * da * (1.0 - sa)) / np.maximum(1e-5, out_a)
+        res = np.zeros_like(dst_rgba)
+        res[:, :, :3] = np.clip(out_rgb, 0, 255).astype(np.uint8)
+        res[:, :, 3] = np.clip(out_a[:, :, 0] * 255.0, 0, 255).astype(np.uint8)
+        return res
+
+    def set_light(
+        self,
+        direction: str | list[float] | None = None,
+        light_pos: list[float] | None = None,
+        mood: str = "neutral",
+        light_color: list[int] | None = None,
+        shadow_color: list[int] | None = None,
+        rim_color: list[int] | None = None,
+        ambient: float | None = None,
+        intensity: float = 1.0,
+    ) -> dict[str, Any]:
+        """Set global scene lighting direction, mood, and colors for consistent multi-region shading."""
+        from .lighting import resolve_light_config
+
+        self.light_config = resolve_light_config(
+            direction=direction,
+            light_pos=light_pos,
+            mood=mood,
+            light_color=light_color,
+            shadow_color=shadow_color,
+            rim_color=rim_color,
+            ambient=ambient,
+            intensity=intensity,
+            style=self.style,
+        )
+        return self.light_config.to_dict()
+
+    def _resolve_region_mask(self, region_id: int | None = None, layer: str | None = None) -> np.ndarray:
+        if region_id is not None:
+            if region_id not in self._region_masks:
+                raise ValueError(f"Region {region_id} not found. Run analyze-ref first.")
+            mask = self._region_masks[region_id].astype(np.float32)
+        elif layer is not None:
+            idx = self._find_idx(layer)
+            if idx < 0:
+                raise ValueError(f"Layer not found: {layer}")
+            mask = (self._get_layer_rgba(self.layers[idx])[:, :, 3].astype(np.float32) / 255.0)
+        elif self.selection_mask is not None:
+            mask = self.selection_mask[:, :, 0].astype(np.float32)
+        else:
+            raise ValueError("Provide region_id, layer, or an active selection_mask.")
+        if self.selection_mask is not None and (region_id is not None or layer is not None):
+            mask = mask * self.selection_mask[:, :, 0]
+        return np.clip(mask, 0.0, 1.0)
+
+    def set_workflow_mode(self, mode: str = "free", instruction: str | None = None) -> dict[str, Any]:
+        """Set or switch active workflow mode (free/lineart/photo/copy/sketch_refine/relight/style_transfer/custom)."""
+        from .modes import resolve_workflow_mode
+
+        self.workflow_mode = resolve_workflow_mode(mode, instruction=instruction)
+        if self.workflow_mode.get("lock_palette") and self.palette_info is not None:
+            self.harmony_lock = True
+        return dict(self.workflow_mode)
+
+    def shade_region(
+        self,
+        region_id: int | None = None,
+        layer: str | None = None,
+        material: str = "matte",
+        material_overrides: dict[str, Any] | None = None,
+        highlight_intensity: float | None = None,
+        rim_intensity: float | None = None,
+        curves: list[dict[str, Any]] | None = None,
+        shadow_layer: str | None = None,
+        highlight_layer: str | None = None,
+        stage: str = "lighting",
+        note: str = "",
+    ) -> dict[str, Any]:
+        """Render structural gradient-line & material lighting into separated shadow/highlight .ora layers."""
+        from .lighting import _ESTIMATOR, get_style_lighting_routing, render_region_lighting, resolve_light_config
+
+        if self.light_config is None:
+            self.light_config = resolve_light_config(style=self.style)
+
+        routing = get_style_lighting_routing(self.style)
+        sh_name = shadow_layer or routing["shadow_layer"]
+        hl_name = highlight_layer or routing["highlight_layer"]
+        sh_idx = self._ensure_lighting_layer(sh_name, mix_mode=routing["shadow_mix"], opacity=0.82, clip=False)
+        hl_idx = self._ensure_lighting_layer(hl_name, mix_mode=routing["highlight_mix"], opacity=0.75, clip=False)
+
+        mask = self._resolve_region_mask(region_id=region_id, layer=layer)
+        base_rgb = np.array(self.render(include_guides=False), dtype=np.uint8)
+        precomputed = _ESTIMATOR.estimate_from_image(base_rgb, model_name=routing.get("model", "depth_anything_v2_vits"))
+
+        res = render_region_lighting(
+            base_rgb=base_rgb,
+            region_mask=mask,
+            light_cfg=self.light_config,
+            material=material,
+            material_overrides=material_overrides,
+            highlight_intensity=highlight_intensity,
+            rim_intensity=rim_intensity,
+            curves=curves,
+            grain_map=self._grain_map,
+            precomputed_normals=precomputed,
+        )
+
+        self._push_undo()
+        sh_cur = self._get_layer_rgba(self.layers[sh_idx])
+        self._np_to_layer(self.layers[sh_idx].ptr, self._alpha_composite_over(sh_cur, res["shadow_rgba"]))
+        self._mark_dirty(sh_idx)
+
+        hl_cur = self._get_layer_rgba(self.layers[hl_idx])
+        self._np_to_layer(self.layers[hl_idx].ptr, self._alpha_composite_over(hl_cur, res["highlight_rgba"]))
+        self._mark_dirty(hl_idx)
+
+        if self._lineart_orig_rgba is not None:
+            hl_a = res["highlight_rgba"][:, :, 3].astype(np.float32) / 255.0
+            self._highlight_mask = hl_a if self._highlight_mask is None else np.maximum(self._highlight_mask, hl_a)
+
+        self.capture_frame(stage, hl_name, note or f"梯度光影 ({material}, {res['backend']})")
+        return {
+            "status": "ok",
+            "material": res["material"],
+            "backend": res["backend"],
+            "shadow_layer": sh_name,
+            "highlight_layer": hl_name,
+        }
+
+    def shade_regions(
+        self,
+        groups: dict[str, list[int]],
+        curves_by_region: dict[str, list[dict[str, Any]]] | None = None,
+        overrides_by_material: dict[str, dict[str, Any]] | None = None,
+        highlight_intensity: float | None = None,
+        rim_intensity: float | None = None,
+        shadow_layer: str | None = None,
+        highlight_layer: str | None = None,
+        stage: str = "lighting",
+        note: str = "",
+    ) -> dict[str, Any]:
+        """Batch-shade semantic material groups (e.g. {'skin': [1,4], 'hair': [2,3,5]}) in one call."""
+        from .lighting import _ESTIMATOR, get_style_lighting_routing, render_region_lighting, resolve_light_config
+
+        if self.light_config is None:
+            self.light_config = resolve_light_config(style=self.style)
+
+        routing = get_style_lighting_routing(self.style)
+        sh_name = shadow_layer or routing["shadow_layer"]
+        hl_name = highlight_layer or routing["highlight_layer"]
+        sh_idx = self._ensure_lighting_layer(sh_name, mix_mode=routing["shadow_mix"], opacity=0.82, clip=False)
+        hl_idx = self._ensure_lighting_layer(hl_name, mix_mode=routing["highlight_mix"], opacity=0.75, clip=False)
+
+        base_rgb = np.array(self.render(include_guides=False), dtype=np.uint8)
+        precomputed = _ESTIMATOR.estimate_from_image(base_rgb, model_name=routing.get("model", "depth_anything_v2_vits"))
+
+        self._push_undo()
+        sh_acc = self._get_layer_rgba(self.layers[sh_idx]).copy()
+        hl_acc = self._get_layer_rgba(self.layers[hl_idx]).copy()
+        backends: set[str] = set()
+        shaded_count = 0
+
+        for mat_name, rids in groups.items():
+            mat_ov = (overrides_by_material or {}).get(mat_name)
+            for rid in rids:
+                mask = self._resolve_region_mask(region_id=int(rid))
+                r_curves = (curves_by_region or {}).get(str(rid))
+                res = render_region_lighting(
+                    base_rgb=base_rgb,
+                    region_mask=mask,
+                    light_cfg=self.light_config,
+                    material=mat_name,
+                    material_overrides=mat_ov,
+                    highlight_intensity=highlight_intensity,
+                    rim_intensity=rim_intensity,
+                    curves=r_curves,
+                    grain_map=self._grain_map,
+                    precomputed_normals=precomputed,
+                )
+                sh_acc = self._alpha_composite_over(sh_acc, res["shadow_rgba"])
+                hl_acc = self._alpha_composite_over(hl_acc, res["highlight_rgba"])
+                backends.add(res["backend"])
+                shaded_count += 1
+
+        self._np_to_layer(self.layers[sh_idx].ptr, sh_acc)
+        self._mark_dirty(sh_idx)
+        self._np_to_layer(self.layers[hl_idx].ptr, hl_acc)
+        self._mark_dirty(hl_idx)
+
+        if self._lineart_orig_rgba is not None:
+            hl_a = hl_acc[:, :, 3].astype(np.float32) / 255.0
+            self._highlight_mask = hl_a if self._highlight_mask is None else np.maximum(self._highlight_mask, hl_a)
+
+        self.capture_frame(stage, hl_name, note or f"分组光影渲染 ({shaded_count} regions)")
+        return {
+            "status": "ok",
+            "shaded_regions": shaded_count,
+            "backends": sorted(backends),
+            "shadow_layer": sh_name,
+            "highlight_layer": hl_name,
+        }
+
+    def apply_glow(
+        self,
+        points: list[dict[str, Any]] | None = None,
+        curves: list[list[list[float]]] | None = None,
+        region_id: int | None = None,
+        color: list[int] | None = None,
+        radius_px: float = 48.0,
+        intensity: float = 0.85,
+        glow_layer: str | None = None,
+        mix_mode: str | None = None,
+        stage: str = "lighting",
+        note: str = "",
+    ) -> dict[str, Any]:
+        """Render emissive glow & multi-scale Bloom onto the style's glow/fx layer."""
+        from .lighting import get_style_lighting_routing, render_glow_layer
+
+        routing = get_style_lighting_routing(self.style)
+        g_name = glow_layer or routing["glow_layer"]
+        g_mix = mix_mode or routing["glow_mix"]
+        g_idx = self._ensure_lighting_layer(g_name, mix_mode=g_mix, opacity=0.90, clip=False)
+
+        mask = None
+        if region_id is not None:
+            mask = self._resolve_region_mask(region_id=region_id)
+        elif self.selection_mask is not None:
+            mask = self.selection_mask[:, :, 0]
+
+        glow_rgba = render_glow_layer(
+            width=self.width,
+            height=self.height,
+            points=points,
+            curves=curves,
+            mask=mask,
+            color=color,
+            radius_px=radius_px,
+            intensity=intensity,
+        )
+
+        self._push_undo()
+        g_cur = self._get_layer_rgba(self.layers[g_idx])
+        self._np_to_layer(self.layers[g_idx].ptr, self._alpha_composite_over(g_cur, glow_rgba))
+        self._mark_dirty(g_idx)
+        self.capture_frame(stage, g_name, note or f"辉光/Bloom ({g_name})")
+        return {"status": "ok", "glow_layer": g_name, "mix_mode": g_mix}
+
     def apply_impasto(
         self,
         layer: str,
@@ -1606,6 +1906,85 @@ class MyPaintCanvas:
         self._mark_dirty(idx)
         self.capture_frame(stage, layer, note or f"水彩湿边积色 ({layer})")
 
+    def ink_wash(
+        self,
+        layer: str,
+        color: list[int] | None = None,
+        points: list[list[float]] | None = None,
+        opacity: float = 0.42,
+        end_opacity: float | None = None,
+        grad_from: list[float] | None = None,
+        grad_to: list[float] | None = None,
+        feather_px: float = 3.5,
+        grain_strength: float = 0.20,
+        bleed_px: float = 1.6,
+        edge_dark: float = 0.22,
+        stage: str = "ink_wash",
+        note: str = "",
+    ) -> None:
+        """Continuous Chinese ink wash primitive with directional 濃->淡 gradient, Xuan fiber modulation, and wet edge bloom."""
+        idx = self._find_idx(layer)
+        if idx < 0:
+            raise ValueError(f"Layer not found: {layer}")
+        self._push_undo()
+
+        col = np.array(self._harmonize_color(color or [82, 84, 86]), dtype=np.float32) / 255.0
+        if points is not None and len(points) >= 3:
+            mask = self._rasterize_mask(points=points, shape="polygon", feather_px=feather_px)[:, :, 0]
+        elif self.selection_mask is not None:
+            mask = self.selection_mask[:, :, 0].copy()
+        else:
+            mask = np.ones((self.height, self.width), dtype=np.float32)
+
+        if self.selection_mask is not None and points is not None:
+            mask = mask * self.selection_mask[:, :, 0]
+
+        op0 = float(_clamp01(opacity))
+        op1 = float(_clamp01(end_opacity)) if end_opacity is not None else op0
+        if grad_from is not None and grad_to is not None and abs(op1 - op0) > 1e-4:
+            x0, y0 = float(grad_from[0]) * self.width, float(grad_from[1]) * self.height
+            x1, y1 = float(grad_to[0]) * self.width, float(grad_to[1]) * self.height
+            dx, dy = x1 - x0, y1 - y0
+            denom = max(1e-5, dx * dx + dy * dy)
+            yy, xx = np.mgrid[0 : self.height, 0 : self.width].astype(np.float32)
+            t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / denom, 0.0, 1.0)
+            wash_a = mask * (op0 * (1.0 - t) + op1 * t)
+        else:
+            wash_a = mask * op0
+
+        rng = np.random.default_rng(109)
+        pool = cv2.resize(
+            rng.uniform(0.78, 1.18, (max(8, self.height // 28), max(8, self.width // 28))).astype(np.float32),
+            (self.width, self.height),
+            interpolation=cv2.INTER_CUBIC,
+        )
+        wash_a = np.clip(wash_a * pool, 0.0, 1.0)
+        if self._grain_map is not None and grain_strength > 0:
+            g = self._grain_map[:, :, 0] if self._grain_map.ndim == 3 else self._grain_map
+            wash_a = np.clip(wash_a * (1.0 + g * float(grain_strength)), 0.0, 1.0)
+
+        if bleed_px > 0 and edge_dark > 0:
+            k = max(3, int(round(bleed_px * 2.0)) | 1)
+            soft_a = cv2.GaussianBlur(wash_a, (k, k), sigmaX=bleed_px)
+            edge = np.clip((wash_a - soft_a) * 2.5, 0.0, 1.0)
+            wash_rgb = np.clip(col[None, None, :] * (1.0 - edge[..., None] * float(edge_dark)), 0.0, 1.0)
+            wash_a = np.clip(soft_a, 0.0, 1.0)
+        else:
+            wash_rgb = np.broadcast_to(col[None, None, :], (self.height, self.width, 3)).copy()
+
+        dst = self._get_layer_rgba(self.layers[idx]).astype(np.float32) / 255.0
+        dst_rgb, dst_a = dst[:, :, :3], dst[:, :, 3]
+        out_a = wash_a + dst_a * (1.0 - wash_a)
+        safe_a = np.maximum(out_a, 1e-5)
+        out_rgb = (wash_rgb * wash_a[..., None] + dst_rgb * dst_a[..., None] * (1.0 - wash_a[..., None])) / safe_a[..., None]
+
+        out_rgba = np.zeros_like(dst, dtype=np.uint8)
+        out_rgba[:, :, :3] = np.clip(out_rgb * 255.0, 0, 255).astype(np.uint8)
+        out_rgba[:, :, 3] = np.clip(out_a * 255.0, 0, 255).astype(np.uint8)
+        self._np_to_layer(self.layers[idx].ptr, out_rgba)
+        self._mark_dirty(idx)
+        self.capture_frame(stage, layer, note or f"ink_wash on {layer}")
+
     def load_reference(
         self,
         image_path: str,
@@ -1613,8 +1992,19 @@ class MyPaintCanvas:
         opacity: float | None = None,
         note: str = "",
         line_color: list[int] | None = None,
+        workflow_mode: str | None = None,
+        instruction: str | None = None,
+        auto_preprocess: bool = True,
     ) -> dict[str, Any]:
-        """Load a reference image as 'reference' underlay (auto-hidden) or visible top 'lineart' layer (mode='lineart')."""
+        """Load a reference image and optionally apply workflow_mode preprocessing & constraints."""
+        if workflow_mode is not None or instruction is not None:
+            self.set_workflow_mode(workflow_mode or self.workflow_mode.get("mode", "free"), instruction=instruction)
+
+        wf = self.workflow_mode
+        if wf.get("ref_display") == "lineart" and mode == "sketch":
+            mode = "lineart"
+        elif wf.get("ref_display") == "base_image" and mode == "sketch":
+            mode = "base_image"
         p = Path(image_path).expanduser().resolve()
         if not p.exists():
             raise FileNotFoundError(f"Reference image not found: {p}")
@@ -1633,6 +2023,9 @@ class MyPaintCanvas:
         self._ref_path = str(p)
         self._ref_analysis = None
         self._region_masks = {}
+        self._zone_masks = {}
+        self._photo_lighting = None
+        self._ref_sealed_mask = None
         self._lineart_orig_rgba = None
         self._highlight_mask = None
 
@@ -1679,7 +2072,67 @@ class MyPaintCanvas:
         self._mark_dirty(idx)
         if mode == "lineart":
             self._lineart_orig_rgba = rgba.copy()
-        return {"layer": target_layer, "mode": mode, "opacity": self.layers[idx].opacity}
+        elif mode == "base_image":
+            # Place directly onto first paintable base layer for relight mode
+            paint_target = next(
+                (l.name for l in self.layers if l.name not in ("background", "construction", "reference", "lineart")),
+                "reference",
+            )
+            p_idx = self._find_idx(paint_target)
+            if p_idx >= 0:
+                base_rgba = np.zeros((self.height, self.width, 4), dtype=np.uint8)
+                base_rgba[:, :, :3] = rgb
+                base_rgba[:, :, 3] = 255
+                self._np_to_layer(self.layers[p_idx].ptr, base_rgba)
+                self._mark_dirty(p_idx)
+                self.layers[idx].visible = False
+
+        out: dict[str, Any] = {
+            "layer": target_layer,
+            "mode": mode,
+            "opacity": self.layers[idx].opacity,
+            "workflow_mode": wf.get("mode", "free"),
+            "guidance": wf.get("guidance", ""),
+        }
+        if auto_preprocess and wf.get("auto_analyze", False):
+            analysis = self.analyze_reference()
+            out["regions_count"] = len(analysis.get("regions", []))
+            out["palette"] = analysis.get("palette", [])
+            if wf.get("lock_palette", False):
+                self.harmony_lock = True
+                out["harmony_lock"] = True
+            if wf.get("mode") == "photo":
+                pl = self.analyze_photo_lighting()
+                out["photo_lighting"] = {
+                    "backend": pl["backend"],
+                    "zones": pl["zones"],
+                    "thresholds": pl["thresholds"],
+                }
+        return out
+
+    def analyze_photo_lighting(self, out_dir: str | Path | None = None) -> dict[str, Any]:
+        """Decompose loaded photo reference into Albedo, Shading, and 4 paintable Notan zones."""
+        if self._ref_rgb is None:
+            raise ValueError("No reference image loaded. Call `reference` first.")
+        from .photo_lighting import decompose_photo_lighting
+
+        res = decompose_photo_lighting(self._ref_rgb)
+        self._zone_masks = res["zones"]
+        self._photo_lighting = res
+        saved: dict[str, str] = {}
+        if out_dir is not None:
+            od = Path(out_dir)
+            od.mkdir(parents=True, exist_ok=True)
+            for key, fname in (("albedo_rgb", "ref_albedo.png"), ("shading_rgb", "ref_shading.png"), ("notan_rgb", "ref_notan.png")):
+                p = od / fname
+                Image.fromarray(res[key]).save(p)
+                saved[key] = str(p)
+        return {
+            "backend": res["backend"],
+            "zones": list(res["zones"].keys()),
+            "thresholds": res["thresholds"],
+            "files": saved,
+        }
 
     def _fit_oil_pigment_recipe(self, target_rgb: list[int]) -> tuple[dict[str, float], list[int]]:
         """Project an RGB color onto a sparse non-negative OIL_PIGMENTS recipe via projected least-squares."""
@@ -1792,44 +2245,50 @@ class MyPaintCanvas:
         ]
 
         # 3. Pixel-exact closed interior regions (for region selection + tight cel/watercolor fills)
+        gray_u8 = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
         if is_sketch:
-            gray_u8 = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-            # Direct contrast thresholding preserves fine eyes/lashes/hair locks without 3x3 over-dilation
+            # Direct contrast thresholding preserves fine eyes/lashes/hair locks; 3x3 close seals 1-2px AA pinholes
             sealed = (gray_u8 < 205).astype(np.uint8)
+            sealed = cv2.morphologyEx(sealed, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
         else:
-            sealed = cv2.dilate((edge_mask > 0).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=1)
-        # Seal bottom 5px strip in `sealed` only so open-bottom sleeves/blouse/bows become closed regions
+            sealed_edges = cv2.dilate((edge_mask > 0).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=1)
+            sealed = np.maximum(sealed_edges, (gray_u8 < 115).astype(np.uint8))
+            sealed = cv2.morphologyEx(sealed, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+        # Virtually seal all 4 canvas borders (2px top/left/right, 5px bottom) so edge-cropped limbs/waves/ground
+        # become closed regions without adding any visible border to the artwork.
+        sealed[0:2, :] = 1
         sealed[max(0, hh - 5) :, :] = 1
+        sealed[:, 0:2] = 1
+        sealed[:, max(0, ww - 2) :] = 1
+        self._ref_sealed_mask = sealed > 0
         interior = (sealed == 0).astype(np.uint8)
-        num_cc, labels_cc, stats_cc, centroids_cc = cv2.connectedComponentsWithStats(interior, connectivity=4)
-        # Identify true exterior paper background from outer corners & top edge (NOT bottom edge, so clothing/sleeves/bows are kept!)
-        outer_bg_ids = (
-            set(int(v) for v in labels_cc[0, :].tolist())
-            | set(int(v) for v in labels_cc[:, 0].tolist())
-            | set(int(v) for v in labels_cc[:, ww - 1].tolist())
-        ) - {0}
+        num_cc, labels_cc, stats_cc, _ = cv2.connectedComponentsWithStats(interior, connectivity=4)
         total_px = float(ww * hh)
-        raw_regions: list[tuple[float, np.ndarray, dict[str, Any]]] = []
+        min_area = max(32, int(total_px * 0.00003))
+        # Identify true exterior paper/sky background (giant wrapping components touching top+side edges or >35% canvas)
+        outer_bg_ids: set[int] = set()
         for cc_id in range(1, num_cc):
-            if cc_id in outer_bg_ids:
-                continue
             area = int(stats_cc[cc_id, cv2.CC_STAT_AREA])
             area_ratio = area / max(1.0, total_px)
-            if area < 60 or area_ratio > 0.38:
-                continue
             bx = int(stats_cc[cc_id, cv2.CC_STAT_LEFT])
             by = int(stats_cc[cc_id, cv2.CC_STAT_TOP])
             bw = int(stats_cc[cc_id, cv2.CC_STAT_WIDTH])
-            bh = int(stats_cc[cc_id, cv2.CC_STAT_HEIGHT])
-            comp_mask = (labels_cc == cc_id).astype(np.uint8)
+            if area_ratio > 0.35:
+                outer_bg_ids.add(cc_id)
+            elif by <= 3 and (bx <= 3 or bx + bw >= ww - 3) and area_ratio > 0.14:
+                outer_bg_ids.add(cc_id)
+        raw_regions: list[tuple[float, np.ndarray, dict[str, Any]]] = []
+
+        def _collect_region(comp_mask: np.ndarray, area: int, bx: int, by: int, bw: int, bh: int) -> None:
+            area_ratio = area / max(1.0, total_px)
             cnts, _ = cv2.findContours(comp_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
             if not cnts:
-                continue
+                return
             main_cnt = max(cnts, key=cv2.contourArea)
             peri = float(cv2.arcLength(main_cnt, True))
             approx = cv2.approxPolyDP(main_cnt, max(1.2, 0.004 * peri), True).reshape(-1, 2)
             if len(approx) < 3:
-                continue
+                return
             if len(approx) > 48:
                 approx = approx[:: max(1, len(approx) // 40)]
             poly = [[round(float(px) / ww, 4), round(float(py) / hh, 4)] for px, py in approx]
@@ -1849,11 +2308,122 @@ class MyPaintCanvas:
                     "polygon": poly,
                 },
             ))
+
+        for cc_id in range(1, num_cc):
+            if cc_id in outer_bg_ids:
+                continue
+            area = int(stats_cc[cc_id, cv2.CC_STAT_AREA])
+            area_ratio = area / max(1.0, total_px)
+            if area < min_area or area_ratio > 0.38:
+                continue
+            bx = int(stats_cc[cc_id, cv2.CC_STAT_LEFT])
+            by = int(stats_cc[cc_id, cv2.CC_STAT_TOP])
+            bw = int(stats_cc[cc_id, cv2.CC_STAT_WIDTH])
+            bh = int(stats_cc[cc_id, cv2.CC_STAT_HEIGHT])
+            _collect_region((labels_cc == cc_id).astype(np.uint8), area, bx, by, bw, bh)
+
+        # Pass 2: Recover open-tip / gapped regions (e.g. palm leaves, clouds, waves, open sleeves)
+        # that leaked into outer_bg_ids in Pass 1, without altering any Pass 1 fine regions.
+        if outer_bg_ids:
+            from skimage.morphology import skeletonize
+
+            outer_bg_mask = np.isin(labels_cc, list(outer_bg_ids))
+            sealed_coarse = sealed.copy()
+            # Bridge open stroke endpoints adjacent to outer_bg_mask
+            skel = skeletonize(sealed > 0).astype(np.uint8)
+            k8 = np.array([[1, 1, 1], [1, 0, 1], [1, 1, 1]], dtype=np.int16)
+            nbrs = cv2.filter2D(skel.astype(np.int16), cv2.CV_16S, k8, borderType=cv2.BORDER_CONSTANT)
+            ep_ys, ep_xs = np.where((skel == 1) & (nbrs == 1))
+            if len(ep_xs) >= 2:
+                outer_dil = cv2.dilate(outer_bg_mask.astype(np.uint8), np.ones((5, 5), np.uint8))
+                valid_ep = outer_dil[ep_ys, ep_xs] > 0
+                ep_pts = np.stack([ep_xs[valid_ep], ep_ys[valid_ep]], axis=1)
+                if 2 <= len(ep_pts) <= 1200:
+                    max_gap = max(28.0, 0.062 * float(min(ww, hh)))
+                    dists = np.linalg.norm(ep_pts[:, None, :] - ep_pts[None, :, :], axis=2)
+                    iu, ju = np.where((dists >= 3.0) & (dists <= max_gap) & (np.triu(np.ones((len(ep_pts), len(ep_pts)), dtype=bool), k=1)))
+                    order = np.argsort(dists[iu, ju])
+                    used_ep: set[int] = set()
+                    for idx_p in order:
+                        i_ep, j_ep = int(iu[idx_p]), int(ju[idx_p])
+                        if i_ep in used_ep or j_ep in used_ep:
+                            continue
+                        mx = (int(ep_pts[i_ep, 0]) + int(ep_pts[j_ep, 0])) // 2
+                        my = (int(ep_pts[i_ep, 1]) + int(ep_pts[j_ep, 1])) // 2
+                        if outer_bg_mask[my, mx]:
+                            cv2.line(
+                                sealed_coarse,
+                                (int(ep_pts[i_ep, 0]), int(ep_pts[i_ep, 1])),
+                                (int(ep_pts[j_ep, 0]), int(ep_pts[j_ep, 1])),
+                                1,
+                                thickness=2,
+                            )
+                            used_ep.add(i_ep)
+                            used_ep.add(j_ep)
+            k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+            sealed_coarse = cv2.morphologyEx(sealed_coarse, cv2.MORPH_CLOSE, k_close)
+            # Seal all 4 canvas borders in Pass 2 so edge-touching waves/ground become closed regions
+            sealed_coarse[0:2, :] = 1
+            sealed_coarse[max(0, hh - 5) :, :] = 1
+            sealed_coarse[:, 0:2] = 1
+            sealed_coarse[:, max(0, ww - 2) :] = 1
+            interior2 = ((sealed_coarse == 0) & outer_bg_mask).astype(np.uint8)
+            num_cc2, labels_cc2, stats_cc2, _ = cv2.connectedComponentsWithStats(interior2, connectivity=4)
+            min_area_p2 = max(min_area * 3, 120)
+            for cc_id in range(1, num_cc2):
+                area = int(stats_cc2[cc_id, cv2.CC_STAT_AREA])
+                area_ratio = area / max(1.0, total_px)
+                if area < min_area_p2 or area_ratio > 0.25:
+                    continue
+                bx = int(stats_cc2[cc_id, cv2.CC_STAT_LEFT])
+                by = int(stats_cc2[cc_id, cv2.CC_STAT_TOP])
+                bw = int(stats_cc2[cc_id, cv2.CC_STAT_WIDTH])
+                bh = int(stats_cc2[cc_id, cv2.CC_STAT_HEIGHT])
+                _collect_region((labels_cc2 == cc_id).astype(np.uint8), area, bx, by, bw, bh)
+
+        # Pass 3: AI Semantic Segmentation (SAM 2.1 Tiny primary + FastSAM-s fallback)
+        # Recovers large/complex open-outline objects (e.g. open palm trees, clouds, unclosed silhouettes)
+        # and clamps them to ink walls without touching any Pass 1/Pass 2 regions.
+        from engine.region_segmenter import extract_semantic_masks
+
+        claimed = sealed > 0
+        for _, cm, _ in raw_regions:
+            claimed |= cm > 0
+        min_area_p3 = max(min_area * 4, 200)
+        rgb_for_ai = rgb
+        if is_sketch:
+            rgb_for_ai = rgb.copy()
+            rgb_for_ai[0:2, :] = 24
+            rgb_for_ai[max(0, hh - 2) :, :] = 24
+            rgb_for_ai[:, 0:2] = 24
+            rgb_for_ai[:, max(0, ww - 2) :] = 24
+        for ai_mask in extract_semantic_masks(rgb_for_ai):
+            residual = (ai_mask & (~claimed)).astype(np.uint8)
+            if int(np.sum(residual)) < min_area_p3:
+                continue
+            num_cc3, labels_cc3, stats_cc3, _ = cv2.connectedComponentsWithStats(residual, connectivity=4)
+            for cc_id in range(1, num_cc3):
+                area = int(stats_cc3[cc_id, cv2.CC_STAT_AREA])
+                area_ratio = area / max(1.0, total_px)
+                if area < min_area_p3 or area_ratio > 0.24:
+                    continue
+                bx = int(stats_cc3[cc_id, cv2.CC_STAT_LEFT])
+                by = int(stats_cc3[cc_id, cv2.CC_STAT_TOP])
+                bw = int(stats_cc3[cc_id, cv2.CC_STAT_WIDTH])
+                bh = int(stats_cc3[cc_id, cv2.CC_STAT_HEIGHT])
+                touches_edges = int(by <= 1) + int(bx <= 1) + int(bx + bw >= ww - 1)
+                if touches_edges >= 2 and area_ratio > 0.10:
+                    continue
+                comp_mask3 = (labels_cc3 == cc_id).astype(np.uint8)
+                _collect_region(comp_mask3, area, bx, by, bw, bh)
+                claimed |= comp_mask3 > 0
+
         raw_regions.sort(key=lambda item: -item[0])
         regions = []
         self._region_masks = {}
+        self._ref_sealed_mask = None
         dilate_k = np.ones((3, 3), np.uint8)
-        for r_idx, (_, comp_mask, reg) in enumerate(raw_regions[:64]):
+        for r_idx, (_, comp_mask, reg) in enumerate(raw_regions[:160]):
             reg["id"] = r_idx
             regions.append(reg)
             # Dilate 1px into ink boundary so fills tuck cleanly under lineart with 0px white halo
@@ -1889,7 +2459,7 @@ class MyPaintCanvas:
             for reg in regions:
                 cx_r, cy_r = reg["center"][0] * ww, reg["center"][1] * hh
                 lbl = f"R{reg['id']}"
-                bw_l = 12 if reg["id"] < 10 else 16
+                bw_l = 12 if reg["id"] < 10 else (16 if reg["id"] < 100 else 22)
                 draw.rectangle([(cx_r - bw_l // 2 - 2, cy_r - 6), (cx_r + bw_l // 2 + 4, cy_r + 6)], fill=(30, 30, 38, 200))
                 draw.text((cx_r - bw_l // 2, cy_r - 6), lbl, fill=(255, 250, 240, 255))
             for c in contours:
@@ -2008,6 +2578,9 @@ class MyPaintCanvas:
             def wash(self, **kw: Any) -> None:
                 canvas.draw_wash_gradient(**kw)
 
+            def ink_wash(self, layer: str, **kw: Any) -> None:
+                canvas.ink_wash(layer=layer, **kw)
+
             def clear_layer(self, layer: str) -> None:
                 canvas.clear_layer(layer)
 
@@ -2018,8 +2591,20 @@ class MyPaintCanvas:
 
             def light_volume(self, layer: str, **kw: Any) -> None:
                 raise ValueError(
-                    "light_volume is disabled to prevent 3D plastic shading. Paint light & shadow masses with directional brushstrokes."
+                    "light_volume is disabled to prevent 3D plastic shading. Use `c.set_light(...)` + `c.shade_region(...)` / `c.shade_regions(...)`."
                 )
+
+            def set_light(self, **kw: Any) -> dict[str, Any]:
+                return canvas.set_light(**kw)
+
+            def shade_region(self, **kw: Any) -> dict[str, Any]:
+                return canvas.shade_region(**kw)
+
+            def shade_regions(self, **kw: Any) -> dict[str, Any]:
+                return canvas.shade_regions(**kw)
+
+            def glow(self, **kw: Any) -> dict[str, Any]:
+                return canvas.apply_glow(**kw)
 
             def ref_palette(self) -> list[dict[str, Any]]:
                 if canvas._ref_analysis is None:
@@ -2046,6 +2631,10 @@ class MyPaintCanvas:
                     return canvas.invert_selection()
                 if action == "region":
                     return canvas.set_selection_region(**kw)
+                if action == "zone":
+                    return canvas.set_selection_zone(**kw)
+                if action == "sam_point":
+                    return canvas.set_selection_sam_point(**kw)
                 return canvas.set_selection(**kw)
 
         safe_builtins = {
