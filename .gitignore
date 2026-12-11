@@ -7,7 +7,8 @@ __pycache__/
 *.dylib
 *.tar.gz
 .DS_Store
-.gemini/
+.gemini/*
+!.gemini/rules/
 weights/
 archive/
 sessions/
@@ -16,3 +17,5 @@ experiments/
 data/
 third_party/
 video_build/
+*.mp4
+!docs/showcase/*.mp4

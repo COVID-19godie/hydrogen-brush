@@ -36,6 +36,9 @@
    - 每次绘制都会导出标准分层的 `project.ora`（包含 `background`、`base_paint`、`shadow`、`highlight`、`lineart` 等独立图层）。
    - 人类画师可用 **Krita / MyPaint / GIMP** 直接打开 `project.ora` 修改任意图层；保存后还可以通过 `--from-ora` 重新导入画室让 AI 接着继续画。
 
+5. **2D 结构梯度光效与分材质渲染（详见 [LIGHTING.md](file:///Users/zmg/Documents/brush/docs/LIGHTING.md)）**
+   - 内置 `skin` / `hair` / `matte` / `metal` / `translucent` 五种材质预设与可微调参数，支持 `color_dodge` / `add` / `soft_light` 混合模式与 Bloom 泛光，光影自动分离写入独立 `.ora` 图层。
+
 ---
 
 ## 🚀 快速开始

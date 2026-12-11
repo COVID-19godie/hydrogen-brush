@@ -44,7 +44,14 @@ WorkBuddy / MiniMax M4 / Antigravity
 7. **厚涂立体凹凸光照（`impasto`）与水彩湿边积色（`watercolor_bleed`）**
    - 本机 OpenCV/NumPy 先跑通（Sobel 法线+Phong 凹凸高光；Curtis 边缘色素沉淀+湿边扩散），为 Phase 2 迁移至 RTX 5060 PyTorch CUDA 预留统一接口。
 
-## 4. Phase 2：Windows RTX 5060 GPU 加速（后续对话接续）
+## 3.5 当前状态与近期路线（2026-12）
+
+- 已完成：2D 光效（`docs/LIGHTING.md`）、本地 CV 质检（`qa_metrics.py`）、画风包（`skills/brush-painter/styles/`）。
+- 方向决策：以 4 个风格化画风为主，写实人像降为实验线；线稿以外部线稿为准，需断线诊断。
+- 近期顺序：提交整理 → 最小测试集 → 断线诊断/分区质量报告 → 依赖拆分与 legacy 归档 → 审稿闭环积累 QA → 拆分 `mypaint_canvas.py`。详见 `docs/OPTIMIZATION_ANALYSIS.md`。
+- 不做批量自动作画脚本（成本）；Phase 2 暂缓。
+
+## 4. Phase 2（暂缓）：Windows RTX 5060 GPU 加速（后续对话接续）
 
 - 目标节点：`win`（RTX 5060，LAN `192.168.9.126` / `.131`，Tailscale `100.83.114.85`，支持 WoL）。
 - 计划内容：
@@ -52,7 +59,20 @@ WorkBuddy / MiniMax M4 / Antigravity
   2. `daemon.py` 增加 `BRUSH_GPU_URL` 配置与健康探测：GPU 在线时自动卸载重计算，离线/休眠时无缝回退本机 CPU 实现。
   3. 结合 `brush_swatches.png` 与实测反馈继续打磨写实人像/风景的笔触质感与工作流模板。
 
-## 5. 快速自检命令（零 API 费用）
+## 5. Phase 3：视觉质检闭环与 Agent 进化路线（借鉴 Nemotron Harness + GRPO）
+
+> 借鉴 `Nemotron-Labs-Image-30B-A3B` 的 **Pixel as Code + Harness 审稿修复闭环 + GRPO** 思路，结合本机/Mac mini/RTX 5060 算力约束，分三步推进：
+
+- **Step 1（当前执行 · 零训练改造 Agent Harness）**：
+  1. **本地 CV 硬质检（零 API 成本）**：在 `inspect` 中自动计算量化指标（明暗动态范围/直方图分布、饱和度/防发灰检测、选区外溢率、线稿保留度），先把硬伤拦截在本地。
+  2. **局部放大审稿与 Repair Loop**：支持 `inspect --crop x,y,w,h` / `--region <id>` 局部高清裁剪审稿，支撑“发现问题 → 局部重绘 → 复检”闭环。
+  3. **审稿纠错轨迹落盘**：自动在 `sessions/<id>/qa_history.jsonl` 记录每次 `inspect` 指标、审稿结论与修复动作，沉淀高质量训练样本。
+- **Step 2（后续 · 本地小 VLM 接管日常质检）**：
+  - 攒够 500–2,000 条 `qa_history.jsonl` + `trace.json` 样本后，在 RTX 5060（QLoRA）微调 3B–4B 轻量 VLM（如 Qwen3-VL-4B），部署到 Mac mini / 5060 担任零成本日常质检员，云端大模型只负责全局构图与疑难精修。
+- **Step 3（远期 · 确定性 Reward + GRPO 自我博弈）**：
+  - 将 Step 1 的代码化 CV 指标、选区贴合度、`palette` 和谐度与防穿模规则作为 Reward Function，对轻量绘画 Agent 做 GRPO 强化学习，实现运笔参数与修图策略的自我进化。
+
+## 6. 快速自检命令（零 API 费用）
 
 ```bash
 /Users/zmg/Documents/brush/brush_cli.py health
