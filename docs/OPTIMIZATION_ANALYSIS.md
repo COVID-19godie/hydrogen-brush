@@ -124,3 +124,13 @@
   - 若结束前未调用 `inspect` 或 `qa-log`，`finish` 返回 `qa_warnings`（`skipped_inspect` / `skipped_qa_log`），非阻塞但明确暴露跳过的审稿步骤。
 - `skills/brush-painter/SKILL.md`：将 `lineart-check` 与 `inspect → region → qa-log` 写为必经审稿门禁。
 - 测试：`tests/test_qa_metrics.py` 覆盖 `qa_groups` 路由、色相漂移、溢出归类与 `finish` 审稿警告闭环，全套 34 个测试通过。
+
+## 8. 第 6 步实施记录（`mypaint_canvas.py` 拆分）与后续选区/抠图方向
+
+- 将原 2998 行 `engine/mypaint_canvas.py` 按职责拆分为 5 个文件（对外 API 与重导出保持 100% 兼容，34 个测试全部通过）：
+  - `engine/canvas_geometry.py`（361 行）：笔刷预设/角色分级、颜料预设、样式表、样条/贝塞尔插值、`LayerMeta`、Kubelka-Munk 混色、图层混合与纸张肌理。
+  - `engine/canvas_effects.py`（568 行，`EffectsMixin`）：`fill_shape`、光影体积/着色、`apply_glow`、`apply_impasto`、`apply_watercolor_bleed`、`ink_wash`。
+  - `engine/canvas_ref.py`（623 行，`ReferenceMixin`）：参考图加载、线稿诊断、照片光影分析、像素级分区分析、颜料配方拟合与调色盘。
+  - `engine/canvas_io.py`（321 行，`CanvasIOMixin`）：`render` / `render_region` / `render_compare_ref`、赛璐珞防穿模、`capture_frame`、`.ora` 导出与恢复。
+  - `engine/mypaint_canvas.py`（1207 行）：C 桥接、图层/笔刷管理、`draw_*` 绘制原语、选区操作与 `run_paint_script` 沙盒。
+- **后续发丝/衣褶细节优化方向（用户确认）**：不同类型图像（纯线稿、带底色插画、写实前景）适用不同分割/抠图方法，不硬编码单一流水线；后续应将 Trapped-Ball 平涂分区、ROI 局部放大 SAM2 点选、高精度前景 Matting（如 BiRefNet / RMBG-2.0）封装为可选工具，由大模型 Agent 根据图片类型自主选择。
