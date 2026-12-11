@@ -21,3 +21,9 @@ dependencies = [
     "sam2>=1.1.0",
     "huggingface-hub>=2.7.0",
 ]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
