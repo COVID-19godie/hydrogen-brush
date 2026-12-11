@@ -50,7 +50,7 @@ WorkBuddy / MiniMax M4 / Antigravity
 - 方向决策：以 4 个风格化画风为主，写实人像降为实验线；线稿以外部线稿为准，需断线诊断。
 - 近期顺序：提交整理 → 最小测试集 → 断线诊断/分区质量报告 → 依赖拆分与 legacy 归档 → 审稿闭环积累 QA → 拆分 `mypaint_canvas.py`。详见 `docs/OPTIMIZATION_ANALYSIS.md`。
 - 不做批量自动作画脚本（成本）；Phase 2 暂缓。
-- 已完成：最小测试集（`tests/`）、线稿断线诊断与统一来源接口（`engine/lineart_*`）、依赖拆分（核心 / `vision` / `gemini` / `video` extras）、`health` 能力探测（`engine/capabilities.py`）、legacy 归档（`legacy/`：klecks、gemini_painter、mypaint_painter）、审稿闭环强制门禁与分维度质检（`qa_groups`: `tone`/`color`/`structure`/`containment`，`finish` 基线记录与未审稿警告）、`mypaint_canvas.py` 模块化拆分（`canvas_geometry` / `canvas_effects` / `canvas_ref` / `canvas_io`）。
+- 已完成：最小测试集（`tests/`）、线稿断线诊断与统一来源接口（`engine/lineart_*`）、依赖拆分（核心 / `vision` / `gemini` / `video` extras）、`health` 能力探测（`engine/capabilities.py`）、legacy 归档（`legacy/`：klecks、gemini_painter、mypaint_painter）、审稿闭环强制门禁与分维度质检（`qa_groups`: `tone`/`color`/`structure`/`containment`，`finish` 基线记录与未审稿警告）、`mypaint_canvas.py` 模块化拆分（`canvas_geometry` / `canvas_effects` / `canvas_ref` / `canvas_io`）、多方法按图自选分区与抠图工具箱（`trapped_ball` / `color_regions` / `roi_sam` / `color_seed` / `fg_matte` + `BiRefNet_lite`）。
 
 ## 4. Phase 2（暂缓）：Windows RTX 5060 GPU 加速（后续对话接续）
 

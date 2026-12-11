@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from engine.canvas_geometry import OIL_PIGMENTS, _clamp01
+from engine.canvas_geometry import OIL_PIGMENTS, _clamp01, _km_pigment_mix
 
 class ReferenceMixin:
     def set_palette(
@@ -264,9 +264,14 @@ class ReferenceMixin:
         return recipe, mixed
 
     def analyze_reference(
-        self, n_colors: int = 8, n_contours: int = 24, preview_path: str | None = None
+        self,
+        n_colors: int = 8,
+        n_contours: int = 24,
+        preview_path: str | None = None,
+        method: str = "auto",
+        max_regions: int = 240,
     ) -> dict[str, Any]:
-        """Extract limited OIL_PIGMENTS palette & structural skeleton contours from the loaded reference."""
+        """Extract OIL_PIGMENTS palette, contours, and selectable regions using a chosen method."""
         if self._ref_rgb is None:
             raise ValueError("No reference image loaded. Call `reference` first.")
 
@@ -340,39 +345,16 @@ class ReferenceMixin:
             for i, (_, arc, pts, bbox) in enumerate(scored[:max(1, int(n_contours))])
         ]
 
-        # 3. Pixel-exact closed interior regions (for region selection + tight cel/watercolor fills)
-        gray_u8 = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-        if is_sketch:
-            # Direct contrast thresholding preserves fine eyes/lashes/hair locks; 3x3 close seals 1-2px AA pinholes
-            sealed = (gray_u8 < 205).astype(np.uint8)
-            sealed = cv2.morphologyEx(sealed, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-        else:
-            sealed_edges = cv2.dilate((edge_mask > 0).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=1)
-            sealed = np.maximum(sealed_edges, (gray_u8 < 115).astype(np.uint8))
-            sealed = cv2.morphologyEx(sealed, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-        # Virtually seal all 4 canvas borders (2px top/left/right, 5px bottom) so edge-cropped limbs/waves/ground
-        # become closed regions without adding any visible border to the artwork.
-        sealed[0:2, :] = 1
-        sealed[max(0, hh - 5) :, :] = 1
-        sealed[:, 0:2] = 1
-        sealed[:, max(0, ww - 2) :] = 1
-        self._ref_sealed_mask = sealed > 0
-        interior = (sealed == 0).astype(np.uint8)
-        num_cc, labels_cc, stats_cc, _ = cv2.connectedComponentsWithStats(interior, connectivity=4)
+        # 3. Pixel-exact regions via agent-selected or auto-dispatched method
+        from engine.region_segmenter import color_regions, extract_semantic_masks, trapped_ball_regions
+
+        eff_method = ("trapped_ball" if is_sketch else "color_regions") if method == "auto" else method
+        valid_methods = {"trapped_ball", "color_regions", "sam2", "legacy_cv"}
+        if eff_method not in valid_methods:
+            raise ValueError(f"Unknown analyze_reference method '{method}'. Expected auto|{ '|'.join(sorted(valid_methods)) }")
+
         total_px = float(ww * hh)
         min_area = max(32, int(total_px * 0.00003))
-        # Identify true exterior paper/sky background (giant wrapping components touching top+side edges or >35% canvas)
-        outer_bg_ids: set[int] = set()
-        for cc_id in range(1, num_cc):
-            area = int(stats_cc[cc_id, cv2.CC_STAT_AREA])
-            area_ratio = area / max(1.0, total_px)
-            bx = int(stats_cc[cc_id, cv2.CC_STAT_LEFT])
-            by = int(stats_cc[cc_id, cv2.CC_STAT_TOP])
-            bw = int(stats_cc[cc_id, cv2.CC_STAT_WIDTH])
-            if area_ratio > 0.35:
-                outer_bg_ids.add(cc_id)
-            elif by <= 3 and (bx <= 3 or bx + bw >= ww - 3) and area_ratio > 0.14:
-                outer_bg_ids.add(cc_id)
         raw_regions: list[tuple[float, np.ndarray, dict[str, Any]]] = []
 
         def _collect_region(comp_mask: np.ndarray, area: int, bx: int, by: int, bw: int, bh: int) -> None:
@@ -388,7 +370,6 @@ class ReferenceMixin:
             if len(approx) > 48:
                 approx = approx[:: max(1, len(approx) // 40)]
             poly = [[round(float(px) / ww, 4), round(float(py) / hh, 4)] for px, py in approx]
-            # Interior label anchor via distanceTransform so concave shapes keep label inside
             dist = cv2.distanceTransform(comp_mask, cv2.DIST_L2, 3)
             _, _, _, max_loc = cv2.minMaxLoc(dist)
             lx_n = round(float(max_loc[0]) / ww, 4)
@@ -405,129 +386,160 @@ class ReferenceMixin:
                 },
             ))
 
-        for cc_id in range(1, num_cc):
-            if cc_id in outer_bg_ids:
-                continue
-            area = int(stats_cc[cc_id, cv2.CC_STAT_AREA])
-            area_ratio = area / max(1.0, total_px)
-            if area < min_area or area_ratio > 0.38:
-                continue
-            bx = int(stats_cc[cc_id, cv2.CC_STAT_LEFT])
-            by = int(stats_cc[cc_id, cv2.CC_STAT_TOP])
-            bw = int(stats_cc[cc_id, cv2.CC_STAT_WIDTH])
-            bh = int(stats_cc[cc_id, cv2.CC_STAT_HEIGHT])
-            _collect_region((labels_cc == cc_id).astype(np.uint8), area, bx, by, bw, bh)
+        def _collect_bool(mask_b: np.ndarray) -> None:
+            ys, xs = np.where(mask_b)
+            if len(ys) == 0:
+                return
+            bx, by = int(xs.min()), int(ys.min())
+            bw, bh = int(xs.max() - bx + 1), int(ys.max() - by + 1)
+            _collect_region(mask_b.astype(np.uint8), int(len(ys)), bx, by, bw, bh)
 
-        # Pass 2: Recover open-tip / gapped regions (e.g. palm leaves, clouds, waves, open sleeves)
-        # that leaked into outer_bg_ids in Pass 1, without altering any Pass 1 fine regions.
-        if outer_bg_ids:
-            from skimage.morphology import skeletonize
-
-            outer_bg_mask = np.isin(labels_cc, list(outer_bg_ids))
-            sealed_coarse = sealed.copy()
-            # Bridge open stroke endpoints adjacent to outer_bg_mask
-            skel = skeletonize(sealed > 0).astype(np.uint8)
-            k8 = np.array([[1, 1, 1], [1, 0, 1], [1, 1, 1]], dtype=np.int16)
-            nbrs = cv2.filter2D(skel.astype(np.int16), cv2.CV_16S, k8, borderType=cv2.BORDER_CONSTANT)
-            ep_ys, ep_xs = np.where((skel == 1) & (nbrs == 1))
-            if len(ep_xs) >= 2:
-                outer_dil = cv2.dilate(outer_bg_mask.astype(np.uint8), np.ones((5, 5), np.uint8))
-                valid_ep = outer_dil[ep_ys, ep_xs] > 0
-                ep_pts = np.stack([ep_xs[valid_ep], ep_ys[valid_ep]], axis=1)
-                if 2 <= len(ep_pts) <= 1200:
-                    max_gap = max(28.0, 0.062 * float(min(ww, hh)))
-                    dists = np.linalg.norm(ep_pts[:, None, :] - ep_pts[None, :, :], axis=2)
-                    iu, ju = np.where((dists >= 3.0) & (dists <= max_gap) & (np.triu(np.ones((len(ep_pts), len(ep_pts)), dtype=bool), k=1)))
-                    order = np.argsort(dists[iu, ju])
-                    used_ep: set[int] = set()
-                    for idx_p in order:
-                        i_ep, j_ep = int(iu[idx_p]), int(ju[idx_p])
-                        if i_ep in used_ep or j_ep in used_ep:
-                            continue
-                        mx = (int(ep_pts[i_ep, 0]) + int(ep_pts[j_ep, 0])) // 2
-                        my = (int(ep_pts[i_ep, 1]) + int(ep_pts[j_ep, 1])) // 2
-                        if outer_bg_mask[my, mx]:
-                            cv2.line(
-                                sealed_coarse,
-                                (int(ep_pts[i_ep, 0]), int(ep_pts[i_ep, 1])),
-                                (int(ep_pts[j_ep, 0]), int(ep_pts[j_ep, 1])),
-                                1,
-                                thickness=2,
-                            )
-                            used_ep.add(i_ep)
-                            used_ep.add(j_ep)
-            k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
-            sealed_coarse = cv2.morphologyEx(sealed_coarse, cv2.MORPH_CLOSE, k_close)
-            # Seal all 4 canvas borders in Pass 2 so edge-touching waves/ground become closed regions
-            sealed_coarse[0:2, :] = 1
-            sealed_coarse[max(0, hh - 5) :, :] = 1
-            sealed_coarse[:, 0:2] = 1
-            sealed_coarse[:, max(0, ww - 2) :] = 1
-            interior2 = ((sealed_coarse == 0) & outer_bg_mask).astype(np.uint8)
-            num_cc2, labels_cc2, stats_cc2, _ = cv2.connectedComponentsWithStats(interior2, connectivity=4)
-            min_area_p2 = max(min_area * 3, 120)
-            for cc_id in range(1, num_cc2):
-                area = int(stats_cc2[cc_id, cv2.CC_STAT_AREA])
+        sealed = np.zeros((hh, ww), dtype=np.uint8)
+        if eff_method == "trapped_ball":
+            tb_sealed, tb_masks = trapped_ball_regions(rgb, min_area=max(20, int(total_px * 0.00002)))
+            sealed = tb_sealed.astype(np.uint8)
+            self._ref_sealed_mask = tb_sealed
+            for cm in tb_masks:
+                _collect_bool(cm)
+        elif eff_method == "color_regions":
+            for cm in color_regions(rgb, min_area=max(48, int(total_px * 0.00005))):
+                _collect_bool(cm)
+        elif eff_method == "sam2":
+            for cm in extract_semantic_masks(rgb):
+                _collect_bool(cm)
+        else:
+            # legacy_cv: Pass 1 contrast CC + Pass 2 endpoint bridge + Pass 3 SAM2 residual
+            gray_u8 = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+            if is_sketch:
+                sealed = (gray_u8 < 205).astype(np.uint8)
+                sealed = cv2.morphologyEx(sealed, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+            else:
+                sealed_edges = cv2.dilate((edge_mask > 0).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=1)
+                sealed = np.maximum(sealed_edges, (gray_u8 < 115).astype(np.uint8))
+                sealed = cv2.morphologyEx(sealed, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+            sealed[0:2, :] = 1
+            sealed[max(0, hh - 5) :, :] = 1
+            sealed[:, 0:2] = 1
+            sealed[:, max(0, ww - 2) :] = 1
+            self._ref_sealed_mask = sealed > 0
+            interior = (sealed == 0).astype(np.uint8)
+            num_cc, labels_cc, stats_cc, _ = cv2.connectedComponentsWithStats(interior, connectivity=4)
+            outer_bg_ids: set[int] = set()
+            for cc_id in range(1, num_cc):
+                area = int(stats_cc[cc_id, cv2.CC_STAT_AREA])
                 area_ratio = area / max(1.0, total_px)
-                if area < min_area_p2 or area_ratio > 0.25:
+                bx = int(stats_cc[cc_id, cv2.CC_STAT_LEFT])
+                by = int(stats_cc[cc_id, cv2.CC_STAT_TOP])
+                bw = int(stats_cc[cc_id, cv2.CC_STAT_WIDTH])
+                if area_ratio > 0.35 or (by <= 3 and (bx <= 3 or bx + bw >= ww - 3) and area_ratio > 0.14):
+                    outer_bg_ids.add(cc_id)
+            for cc_id in range(1, num_cc):
+                if cc_id in outer_bg_ids:
                     continue
-                bx = int(stats_cc2[cc_id, cv2.CC_STAT_LEFT])
-                by = int(stats_cc2[cc_id, cv2.CC_STAT_TOP])
-                bw = int(stats_cc2[cc_id, cv2.CC_STAT_WIDTH])
-                bh = int(stats_cc2[cc_id, cv2.CC_STAT_HEIGHT])
-                _collect_region((labels_cc2 == cc_id).astype(np.uint8), area, bx, by, bw, bh)
+                area = int(stats_cc[cc_id, cv2.CC_STAT_AREA])
+                if area < min_area or area / max(1.0, total_px) > 0.38:
+                    continue
+                _collect_region(
+                    (labels_cc == cc_id).astype(np.uint8),
+                    area,
+                    int(stats_cc[cc_id, cv2.CC_STAT_LEFT]),
+                    int(stats_cc[cc_id, cv2.CC_STAT_TOP]),
+                    int(stats_cc[cc_id, cv2.CC_STAT_WIDTH]),
+                    int(stats_cc[cc_id, cv2.CC_STAT_HEIGHT]),
+                )
+            if outer_bg_ids:
+                from skimage.morphology import skeletonize
 
-        # Pass 3: AI Semantic Segmentation (SAM 2.1 Tiny primary + FastSAM-s fallback)
-        # Recovers large/complex open-outline objects (e.g. open palm trees, clouds, unclosed silhouettes)
-        # and clamps them to ink walls without touching any Pass 1/Pass 2 regions.
-        from engine.region_segmenter import extract_semantic_masks
+                outer_bg_mask = np.isin(labels_cc, list(outer_bg_ids))
+                sealed_coarse = sealed.copy()
+                skel = skeletonize(sealed > 0).astype(np.uint8)
+                k8 = np.array([[1, 1, 1], [1, 0, 1], [1, 1, 1]], dtype=np.int16)
+                nbrs = cv2.filter2D(skel.astype(np.int16), cv2.CV_16S, k8, borderType=cv2.BORDER_CONSTANT)
+                ep_ys, ep_xs = np.where((skel == 1) & (nbrs == 1))
+                if len(ep_xs) >= 2:
+                    outer_dil = cv2.dilate(outer_bg_mask.astype(np.uint8), np.ones((5, 5), np.uint8))
+                    valid_ep = outer_dil[ep_ys, ep_xs] > 0
+                    ep_pts = np.stack([ep_xs[valid_ep], ep_ys[valid_ep]], axis=1)
+                    if 2 <= len(ep_pts) <= 1200:
+                        max_gap = max(28.0, 0.062 * float(min(ww, hh)))
+                        dists = np.linalg.norm(ep_pts[:, None, :] - ep_pts[None, :, :], axis=2)
+                        iu, ju = np.where((dists >= 3.0) & (dists <= max_gap) & np.triu(np.ones((len(ep_pts), len(ep_pts)), dtype=bool), k=1))
+                        used_ep: set[int] = set()
+                        for idx_p in np.argsort(dists[iu, ju]):
+                            i_ep, j_ep = int(iu[idx_p]), int(ju[idx_p])
+                            if i_ep in used_ep or j_ep in used_ep:
+                                continue
+                            mx = (int(ep_pts[i_ep, 0]) + int(ep_pts[j_ep, 0])) // 2
+                            my = (int(ep_pts[i_ep, 1]) + int(ep_pts[j_ep, 1])) // 2
+                            if outer_bg_mask[my, mx]:
+                                cv2.line(sealed_coarse, (int(ep_pts[i_ep, 0]), int(ep_pts[i_ep, 1])), (int(ep_pts[j_ep, 0]), int(ep_pts[j_ep, 1])), 1, thickness=2)
+                                used_ep.update((i_ep, j_ep))
+                sealed_coarse = cv2.morphologyEx(sealed_coarse, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+                sealed_coarse[0:2, :] = 1
+                sealed_coarse[max(0, hh - 5) :, :] = 1
+                sealed_coarse[:, 0:2] = 1
+                sealed_coarse[:, max(0, ww - 2) :] = 1
+                interior2 = ((sealed_coarse == 0) & outer_bg_mask).astype(np.uint8)
+                num_cc2, labels_cc2, stats_cc2, _ = cv2.connectedComponentsWithStats(interior2, connectivity=4)
+                min_area_p2 = max(min_area * 3, 120)
+                for cc_id in range(1, num_cc2):
+                    area = int(stats_cc2[cc_id, cv2.CC_STAT_AREA])
+                    if area < min_area_p2 or area / max(1.0, total_px) > 0.25:
+                        continue
+                    _collect_region(
+                        (labels_cc2 == cc_id).astype(np.uint8),
+                        area,
+                        int(stats_cc2[cc_id, cv2.CC_STAT_LEFT]),
+                        int(stats_cc2[cc_id, cv2.CC_STAT_TOP]),
+                        int(stats_cc2[cc_id, cv2.CC_STAT_WIDTH]),
+                        int(stats_cc2[cc_id, cv2.CC_STAT_HEIGHT]),
+                    )
 
-        claimed = sealed > 0
-        for _, cm, _ in raw_regions:
-            claimed |= cm > 0
-        min_area_p3 = max(min_area * 4, 200)
-        rgb_for_ai = rgb
-        if is_sketch:
-            rgb_for_ai = rgb.copy()
-            rgb_for_ai[0:2, :] = 24
-            rgb_for_ai[max(0, hh - 2) :, :] = 24
-            rgb_for_ai[:, 0:2] = 24
-            rgb_for_ai[:, max(0, ww - 2) :] = 24
-        for ai_mask in extract_semantic_masks(rgb_for_ai):
-            residual = (ai_mask & (~claimed)).astype(np.uint8)
-            if int(np.sum(residual)) < min_area_p3:
-                continue
-            num_cc3, labels_cc3, stats_cc3, _ = cv2.connectedComponentsWithStats(residual, connectivity=4)
-            for cc_id in range(1, num_cc3):
-                area = int(stats_cc3[cc_id, cv2.CC_STAT_AREA])
-                area_ratio = area / max(1.0, total_px)
-                if area < min_area_p3 or area_ratio > 0.24:
+        # AI residual recovery for legacy_cv, or when trapped_ball found very few enclosed regions
+        if eff_method == "legacy_cv" or (eff_method == "trapped_ball" and len(raw_regions) < 6):
+            claimed = sealed > 0
+            for _, cm, _ in raw_regions:
+                claimed |= cm > 0
+            min_area_p3 = max(min_area * 4, 200)
+            rgb_for_ai = rgb.copy() if is_sketch else rgb
+            if is_sketch:
+                rgb_for_ai[0:2, :] = 24
+                rgb_for_ai[max(0, hh - 2) :, :] = 24
+                rgb_for_ai[:, 0:2] = 24
+                rgb_for_ai[:, max(0, ww - 2) :] = 24
+            for ai_mask in extract_semantic_masks(rgb_for_ai):
+                residual = (ai_mask & (~claimed)).astype(np.uint8)
+                if int(np.sum(residual)) < min_area_p3:
                     continue
-                bx = int(stats_cc3[cc_id, cv2.CC_STAT_LEFT])
-                by = int(stats_cc3[cc_id, cv2.CC_STAT_TOP])
-                bw = int(stats_cc3[cc_id, cv2.CC_STAT_WIDTH])
-                bh = int(stats_cc3[cc_id, cv2.CC_STAT_HEIGHT])
-                touches_edges = int(by <= 1) + int(bx <= 1) + int(bx + bw >= ww - 1)
-                if touches_edges >= 2 and area_ratio > 0.10:
-                    continue
-                comp_mask3 = (labels_cc3 == cc_id).astype(np.uint8)
-                _collect_region(comp_mask3, area, bx, by, bw, bh)
-                claimed |= comp_mask3 > 0
+                num_cc3, labels_cc3, stats_cc3, _ = cv2.connectedComponentsWithStats(residual, connectivity=4)
+                for cc_id in range(1, num_cc3):
+                    area = int(stats_cc3[cc_id, cv2.CC_STAT_AREA])
+                    area_ratio = area / max(1.0, total_px)
+                    if area < min_area_p3 or area_ratio > 0.24:
+                        continue
+                    bx, by = int(stats_cc3[cc_id, cv2.CC_STAT_LEFT]), int(stats_cc3[cc_id, cv2.CC_STAT_TOP])
+                    bw, bh = int(stats_cc3[cc_id, cv2.CC_STAT_WIDTH]), int(stats_cc3[cc_id, cv2.CC_STAT_HEIGHT])
+                    touches_edges = int(by <= 1) + int(bx <= 1) + int(bx + bw >= ww - 1)
+                    if touches_edges >= 2 and area_ratio > 0.10:
+                        continue
+                    comp_mask3 = (labels_cc3 == cc_id).astype(np.uint8)
+                    _collect_region(comp_mask3, area, bx, by, bw, bh)
+                    claimed |= comp_mask3 > 0
 
         raw_regions.sort(key=lambda item: -item[0])
         regions = []
         self._region_masks = {}
         self._ref_sealed_mask = None
         dilate_k = np.ones((3, 3), np.uint8)
-        for r_idx, (_, comp_mask, reg) in enumerate(raw_regions[:160]):
+        for r_idx, (_, comp_mask, reg) in enumerate(raw_regions[: max(16, int(max_regions))]):
             reg["id"] = r_idx
             regions.append(reg)
-            # Dilate 1px into ink boundary so fills tuck cleanly under lineart with 0px white halo
             self._region_masks[r_idx] = cv2.dilate(comp_mask, dilate_k, iterations=1).astype(np.float32)[..., None]
 
         result = {
             "width": ww,
             "height": hh,
+            "method_used": eff_method,
             "palette": palette,
             "contours": contours,
             "regions": regions,

@@ -134,3 +134,17 @@
   - `engine/canvas_io.py`（321 行，`CanvasIOMixin`）：`render` / `render_region` / `render_compare_ref`、赛璐珞防穿模、`capture_frame`、`.ora` 导出与恢复。
   - `engine/mypaint_canvas.py`（1207 行）：C 桥接、图层/笔刷管理、`draw_*` 绘制原语、选区操作与 `run_paint_script` 沙盒。
 - **后续发丝/衣褶细节优化方向（用户确认）**：不同类型图像（纯线稿、带底色插画、写实前景）适用不同分割/抠图方法，不硬编码单一流水线；后续应将 Trapped-Ball 平涂分区、ROI 局部放大 SAM2 点选、高精度前景 Matting（如 BiRefNet / RMBG-2.0）封装为可选工具，由大模型 Agent 根据图片类型自主选择。
+
+## 9. 多方法按图自选分区与抠图工具箱实施记录
+
+- `engine/region_segmenter.py`：
+  - `trapped_ball_regions`：多尺度 Trapped-Ball 平涂分区（距离场 + 分水岭防漏 + 细缝残差补全），不再用 `3×3` 闭运算糊死 1–2px 发丝和衣褶缝隙。
+  - `color_regions`：Lab 空间 SLIC 超像素 + `deltaE` 合并，面向带底色插画与照片。
+  - `predict_roi_sam_mask`：局部 ROI 裁剪放大至 ≥512px 再跑 SAM 2.1 点选，解决全图采样漏掉细发丝/睫毛的问题。
+  - `predict_fg_matte`：集成 `ZhengPeng7/BiRefNet_lite`（已预缓存至本机 `~/.cache/huggingface/hub`）输出软发丝 Alpha 遮罩，离线时自动回退 `SAM2 + GuidedFilter`。
+- `engine/canvas_ref.py` / `engine/mypaint_canvas.py` / `engine/daemon.py` / `brush_cli.py`：
+  - `analyze-ref` 新增 `--method auto|trapped_ball|color_regions|sam2|legacy_cv` 与 `--max-regions`（默认提升至 240）；`auto` 对线稿自动走 `trapped_ball`，对彩色图走 `color_regions`。
+  - `c.selection(...)` 新增 `roi_sam`、`color_seed`、`fg_matte` 三种模式。
+- `pyproject.toml`：`vision` 可选依赖新增 `transformers` 与 `kornia`；`engine/capabilities.py` 新增 `fg_matte_birefnet` 与 `trapped_ball_and_color_regions` 探测。
+- `skills/brush-painter/SKILL.md`：写入按图类型自选分区/抠图方法的决策表。
+- 测试：`tests/test_segmentation_methods.py` 新增 5 项测试，全套 39 个测试（含 `BiRefNet_lite` 与 `SAM 2.1` 实测）全部通过。

@@ -16,4 +16,5 @@
 
 ## 4. 约定
 - 使用 `.venv/bin/python` 运行；快速自检：`./brush_cli.py health`。
+- 下载 HuggingFace 模型/权重时，**一律优先设置 `HF_ENDPOINT=https://hf-mirror.com`** 镜像站（若镜像重定向或走 XET 卡顿，加 `HF_HUB_DISABLE_XET=1` 并走本机代理 `http_proxy/https_proxy=http://127.0.0.1:7897`）。
 - 大体积目录（`sessions/ weights/ archive/ third_party/ video_build/ experiments/`）不入 Git。

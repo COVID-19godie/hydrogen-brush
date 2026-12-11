@@ -353,6 +353,8 @@ class LineartCheckReq(BaseModel):
 class AnalyzeRefReq(BaseModel):
     n_colors: int = 8
     n_contours: int = 24
+    method: str = "auto"  # auto | trapped_ball | color_regions | sam2 | legacy_cv
+    max_regions: int = 240
 
 
 class SegmentRefReq(BaseModel):
@@ -819,7 +821,11 @@ def analyze_ref(sid: str, req: AnalyzeRefReq) -> dict[str, Any]:
     preview_path = st.out_dir / "ref_structure.png"
     try:
         res = st.canvas.analyze_reference(
-            n_colors=req.n_colors, n_contours=req.n_contours, preview_path=str(preview_path)
+            n_colors=req.n_colors,
+            n_contours=req.n_contours,
+            preview_path=str(preview_path),
+            method=req.method,
+            max_regions=req.max_regions,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

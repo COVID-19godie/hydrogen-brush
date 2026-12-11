@@ -24,6 +24,8 @@ vision = [
     "onnxruntime>=1.19.0",
     "sam2>=1.1.0",
     "huggingface-hub>=2.7.0",
+    "transformers>=4.46.0",
+    "kornia>=0.7.3",
 ]
 # legacy/gemini_painter, legacy/mypaint_painter
 gemini = ["google-genai>=3.5.0"]

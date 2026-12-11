@@ -25,7 +25,12 @@ Coordinates are normalized `0.0..1.0` (`(0,0)` top-left). Colors are `[R, G, B]`
 2. **Paint Broad → Medium → Fine (PS-Style Layers)**:
    - `init --style` auto-creates the style's `base_layers` (with `mix_mode`/`clip`). Add extra refinement layers anytime via `layer create --name <n> [--above <l>] [--mix-mode multiply|screen|pigment] [--clip true]`.
    - Pass `"role": "broad" | "medium" | "fine"` (or explicit `size_px`) and use only the `allowed_brushes` listed in your style's `guide.md` (disallowed brushes auto-fallback with a warning).
-   - For high-density strokes in 1 call, use `batch_script` with `c.stroke(...)`, `c.selection(...)`, `c.ink_wash(...)`, `c.dabs(...)`. If a region was missed by `analyze-ref`, use `c.selection("sam_point", x=..., y=...)` (normalized `0..1`, optional `neg_points=[[x,y],...]`) to segment it interactively with SAM 2.1.
+   - For high-density strokes in 1 call, use `batch_script` with `c.stroke(...)`, `c.selection(...)`, `c.ink_wash(...)`, `c.dabs(...)`.
+   - **按图类型自选分区/抠图方法**（勿死用单一方法）：
+     - 纯线稿 / 细发丝 / 衣褶：`analyze-ref --method trapped_ball`（默认 `auto` 对线稿即走此路）；漏掉的细发丝/睫毛用 `c.selection("roi_sam", bbox=[x0,y0,x1,y1], points=[[x,y]])` 局部放大点选。
+     - 带底色插画 / 照片：`analyze-ref --method color_regions`，局部同色块用 `c.selection("color_seed", x=..., y=..., tol=18)`。
+     - 人物/物体前景与飘逸发丝抠图：`c.selection("fg_matte", refine_hair=True)`（`invert=True` 可选背景）。
+     - 常规语义补选：`c.selection("sam_point", x=..., y=..., neg_points=[[x,y],...])`。
 3. **Mandatory QA Review Gate, Hide Construction & Finish**:
    - **必经审稿闭环**（每个阶段 checkpoint 及 `finish` 前必须执行，否则 `finish` 会触发 `skipped_inspect` / `skipped_qa_log` 警告）：
      1. 运行 `inspect --no-guides`（对照 `qa_metrics.qa_groups` 的 `tone` / `color` / `structure` / `containment` 四组指标）；有问题区域用 `region --region-id <id> --grid` 放大核查。

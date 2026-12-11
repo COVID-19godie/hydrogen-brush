@@ -31,6 +31,7 @@ def probe() -> dict[str, Any]:
             "torch": _has("torch"),
             "onnxruntime": _has("onnxruntime"),
             "huggingface_hub": _has("huggingface_hub"),
+            "transformers": _has("transformers"),
         },
         "gemini": {"google_genai": _has("google.genai")},  # extra: gemini
         "video": {"playwright": _has("playwright")},  # extra: video
@@ -40,6 +41,8 @@ def probe() -> dict[str, Any]:
         "lineart_diagnostics": core["opencv"] and core["scikit_image"],
         "timelapse_mp4": core["ffmpeg"],
         "ai_region_segmentation": optional["vision"]["sam2"] and optional["vision"]["torch"],
+        "fg_matte_birefnet": optional["vision"]["transformers"] and optional["vision"]["torch"],
+        "trapped_ball_and_color_regions": core["opencv"] and core["scikit_image"],
         "fastsam_fallback_and_pt_pipeline": optional["vision"]["onnxruntime"],
         "legacy_gemini_painter": optional["gemini"]["google_genai"],
         "legacy_klecks_painter": optional["video"]["playwright"],
