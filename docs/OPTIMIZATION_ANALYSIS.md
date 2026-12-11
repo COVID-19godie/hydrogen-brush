@@ -105,3 +105,11 @@
 
 - **QA 样本目标**：想多久攒到 500 条？若要快，需要一个批量自动作画脚本。
 - 是否现在开始执行第 1 步（提交与规则修正）？
+
+## 6. 第 3 步实施记录（线稿断线诊断）
+
+- 新增 `engine/lineart_diagnostics.py`：线稿规范化（透明底 / 反相 / 灰底自动处理）、断线检测（骨架端点配对，补上后区域数增加即判 *critical* 漏区）、闭合度评分、叠加图与补线副本（只输出新文件，不改原图）。
+- 新增 `engine/lineart_source.py`：线稿统一入口，`external`（扩散模型/用户图，默认）、`agent_vector`（大模型矢量笔画，预留接口，全部声明闭合则免检）、`ora_layer`。
+- `load_reference --mode lineart` 现在自动规范化（扩散模型的非白底输出不再被当成黑块）；新增 `brush_cli.py lineart-check`（输出 `lineart_gaps.png` / `lineart_closed.png` / `lineart_report.json`）。
+- 真实线稿实测（768×1376）约 0.1–0.6 秒；检出点多落在眼睛、嘴角等细节，符合人工观察。
+- 评分为经验值（critical −8 / 普通 −2），后续用更多真实线稿校准。

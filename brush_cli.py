@@ -184,6 +184,9 @@ def main() -> None:
     p_aref.add_argument("--colors", type=int, default=8)
     p_aref.add_argument("--contours", type=int, default=24)
 
+    p_lc = sub.add_parser("lineart-check", help="Diagnose broken strokes / leak risk of the loaded lineart (read-only)")
+    p_lc.add_argument("--max-gap", type=float, default=None, help="Max endpoint distance (px) treated as a gap")
+
     sub.add_parser("photo-lighting", help="Decompose loaded photo into Albedo, Shading, and 4 Notan lighting zones")
 
     p_sref = sub.add_parser("segment-ref", help="Run FastSAM-s ONNX on reference to get semantic foreground/midground masks")
@@ -324,6 +327,8 @@ def main() -> None:
         res = _http_json("POST", f"/sessions/{sid}/{args.cmd}", payload, timeout=180.0)
     elif args.cmd == "analyze-ref":
         res = _http_json("POST", f"/sessions/{sid}/analyze_ref", {"n_colors": args.colors, "n_contours": args.contours})
+    elif args.cmd == "lineart-check":
+        res = _http_json("POST", f"/sessions/{sid}/lineart_check", {"max_gap_px": args.max_gap})
     elif args.cmd == "photo-lighting":
         res = _http_json("POST", f"/sessions/{sid}/photo_lighting", {}, timeout=120.0)
     elif args.cmd == "segment-ref":

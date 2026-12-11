@@ -345,6 +345,10 @@ class ModeReq(BaseModel):
     instruction: str | None = None
 
 
+class LineartCheckReq(BaseModel):
+    max_gap_px: float | None = None
+
+
 class AnalyzeRefReq(BaseModel):
     n_colors: int = 8
     n_contours: int = 24
@@ -817,6 +821,17 @@ def analyze_ref(sid: str, req: AnalyzeRefReq) -> dict[str, Any]:
     analysis_json = st.out_dir / "ref_analysis.json"
     analysis_json.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"session_id": sid, "analysis_json": str(analysis_json), **res}
+
+
+@app.post("/sessions/{sid}/lineart_check")
+def lineart_check(sid: str, req: LineartCheckReq) -> dict[str, Any]:
+    st = _get_session(sid)
+    try:
+        res = st.canvas.diagnose_lineart(out_dir=st.out_dir, max_gap_px=req.max_gap_px)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    (st.out_dir / "lineart_report.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"session_id": sid, **res}
 
 
 @app.post("/sessions/{sid}/photo_lighting")

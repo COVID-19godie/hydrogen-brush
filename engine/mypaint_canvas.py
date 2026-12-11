@@ -2008,7 +2008,15 @@ class MyPaintCanvas:
         p = Path(image_path).expanduser().resolve()
         if not p.exists():
             raise FileNotFoundError(f"Reference image not found: {p}")
-        src_img = Image.open(p).convert("RGB")
+        lineart_norm: dict[str, Any] | None = None
+        if mode == "lineart":
+            # Diffusion-model lineart is unpredictable (transparent / gray paper / inverted): normalize first.
+            from engine.lineart_diagnostics import normalize_lineart
+
+            _gray, lineart_norm = normalize_lineart(np.array(Image.open(p).convert("RGBA")))
+            src_img = Image.fromarray(_gray).convert("RGB")
+        else:
+            src_img = Image.open(p).convert("RGB")
         sw, sh = src_img.size
         scale = min(self.width / max(1, sw), self.height / max(1, sh))
         nw = max(1, int(round(sw * scale)))
@@ -2088,6 +2096,7 @@ class MyPaintCanvas:
                 self.layers[idx].visible = False
 
         out: dict[str, Any] = {
+            **({"lineart_normalize": lineart_norm} if lineart_norm else {}),
             "layer": target_layer,
             "mode": mode,
             "opacity": self.layers[idx].opacity,
@@ -2109,6 +2118,20 @@ class MyPaintCanvas:
                     "thresholds": pl["thresholds"],
                 }
         return out
+
+    def diagnose_lineart(self, out_dir: str | Path | None = None, max_gap_px: float | None = None) -> dict[str, Any]:
+        """Report broken strokes / leak risk of the loaded lineart reference. Never modifies the canvas."""
+        from engine.lineart_diagnostics import diagnose
+
+        if self._ref_rgb is None:
+            raise ValueError("No reference image loaded. Call `reference --mode lineart` first.")
+        d = Path(out_dir) if out_dir else None
+        return diagnose(
+            self._ref_rgb,
+            max_gap_px=max_gap_px,
+            overlay_path=(d / "lineart_gaps.png") if d else None,
+            closed_path=(d / "lineart_closed.png") if d else None,
+        )
 
     def analyze_photo_lighting(self, out_dir: str | Path | None = None) -> dict[str, Any]:
         """Decompose loaded photo reference into Albedo, Shading, and 4 paintable Notan zones."""
