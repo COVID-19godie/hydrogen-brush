@@ -460,8 +460,12 @@ class FinishReq(BaseModel):
 
 @app.get("/health")
 def health() -> dict[str, Any]:
+    from engine.capabilities import probe
+
+    caps = probe()
     return {
-        "ok": True,
+        "ok": not caps["core_missing"],
+        "capabilities": caps,
         "presets": list(BRUSH_PRESETS.keys()),
         "sessions": [
             {"session_id": s.session_id, "out_dir": str(s.out_dir), "frames": len(s.canvas.timeline)}

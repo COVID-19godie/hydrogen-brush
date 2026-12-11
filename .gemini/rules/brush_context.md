@@ -8,7 +8,7 @@
 - 已完成：物理笔刷、像素级分区上色（`analyze-ref` + `selection("region")`）、赛璐珞防穿模、`.ora` 双向接力、2D 光效（见 `docs/LIGHTING.md`）、本地 CV 质检与 `qa_history.jsonl`。
 
 ## 2. 已归档（勿再当作主线）
-- `quickdraw_bezier` / Learning-to-Paint 训练实验（exp_001~005）、Klecks / Gemini 逐笔 / Paint Transformer 路线均为历史探索，仅在 `experiments/` 与待迁移的 `legacy/` 中保留。
+- `quickdraw_bezier` / Learning-to-Paint 训练实验（exp_001~005）、Klecks / Gemini 逐笔 / Paint Transformer 路线均为历史探索，仅在 `experiments/` 与 `legacy/` 中保留（`legacy/` 不被测试覆盖、不在主线 import 链中）。
 
 ## 3. 当前路线（详见 `docs/OPTIMIZATION_ANALYSIS.md`）
 1. 提交整理 → 2. 最小测试集 → 3. 线稿断线诊断与分区质量报告 → 4. 依赖拆分与 legacy 归档 → 5. 强制审稿闭环积累 QA 样本 → 6. 拆分 `mypaint_canvas.py`。

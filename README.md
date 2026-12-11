@@ -46,12 +46,20 @@
 ### 环境准备
 
 ```bash
-# 同步 Python 依赖
+# 核心依赖（绘画 / 分区 / .ora / 线稿诊断，已足够日常使用）
 uv sync
+
+# 可选能力（按需）
+uv sync --extra vision   # SAM2 / FastSAM AI 分区补全、Paint Transformer（torch、onnxruntime）
+uv sync --extra gemini   # 仅 legacy/ 旧脚本需要
+uv sync --extra video    # 仅 legacy/klecks 需要（Playwright）
+uv sync --group dev      # pytest 测试：python -m pytest -q
 
 # 编译 libmypaint 桥接动态库（macOS / Linux）
 # 需确保系统已安装 libmypaint, json-c, glib-2.0
 ```
+
+`brush_cli.py health` 会列出各可选能力是否可用（`capabilities.features`）。
 
 ### 常用 CLI 命令 (`brush_cli.py`)
 
@@ -62,8 +70,9 @@ uv run python engine/daemon.py
 # 2. 创建指定画风的绘画会话（支持 chinese_ink / colored_pencil / cel_shading / boneless_watercolor）
 uv run python brush_cli.py init my_session --width 1280 --height 720 --style cel_shading
 
-# 3. 置入线稿参考并执行对比度分区分析
+# 3. 置入线稿参考（自动规范化：透明底/反相/灰底），先诊断断线，再分区分析
 uv run python brush_cli.py reference my_session path/to/lineart.png --mode lineart
+uv run python brush_cli.py lineart-check my_session
 uv run python brush_cli.py analyze-ref my_session
 
 # 4. 从人类画师修改后的 .ora 工程恢复会话继续绘制
