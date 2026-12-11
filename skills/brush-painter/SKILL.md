@@ -18,15 +18,18 @@ Coordinates are normalized `0.0..1.0` (`(0,0)` top-left). Colors are `[R, G, B]`
 
    ```bash
    /Users/zmg/Documents/brush/brush_cli.py init --id my_art --width 1024 --height 1024 --style boneless_watercolor
-   /Users/zmg/Documents/brush/brush_cli.py reference -j '{"image_path":"/abs/path/ref.png","mode":"sketch","opacity":0.16}'
+   /Users/zmg/Documents/brush/brush_cli.py reference -j '{"image_path":"/abs/path/ref.png","mode":"lineart","opacity":0.95}'
+   /Users/zmg/Documents/brush/brush_cli.py lineart-check   # 线稿模式必跑：诊断断线与漏区风险
    /Users/zmg/Documents/brush/brush_cli.py analyze-ref
    ```
 2. **Paint Broad → Medium → Fine (PS-Style Layers)**:
    - `init --style` auto-creates the style's `base_layers` (with `mix_mode`/`clip`). Add extra refinement layers anytime via `layer create --name <n> [--above <l>] [--mix-mode multiply|screen|pigment] [--clip true]`.
    - Pass `"role": "broad" | "medium" | "fine"` (or explicit `size_px`) and use only the `allowed_brushes` listed in your style's `guide.md` (disallowed brushes auto-fallback with a warning).
    - For high-density strokes in 1 call, use `batch_script` with `c.stroke(...)`, `c.selection(...)`, `c.ink_wash(...)`, `c.dabs(...)`. If a region was missed by `analyze-ref`, use `c.selection("sam_point", x=..., y=...)` (normalized `0..1`, optional `neg_points=[[x,y],...]`) to segment it interactively with SAM 2.1.
-3. **Inspect, Hide Construction & Finish**:
-   - Check `qa_metrics` and visuals via `inspect --no-guides` or `region --region-id <id> --grid`; log fixes via `qa-log`.
+3. **Mandatory QA Review Gate, Hide Construction & Finish**:
+   - **必经审稿闭环**（每个阶段 checkpoint 及 `finish` 前必须执行，否则 `finish` 会触发 `skipped_inspect` / `skipped_qa_log` 警告）：
+     1. 运行 `inspect --no-guides`（对照 `qa_metrics.qa_groups` 的 `tone` / `color` / `structure` / `containment` 四组指标）；有问题区域用 `region --region-id <id> --grid` 放大核查。
+     2. 修复最明显缺陷，并运行 `qa-log` 记录 `verdict` / `issue` / `repair` / `score` 到 `qa_history.jsonl`。
    - Hide `construction` before `finish` (exports `final.png`, `timelapse.mp4`, `project.ora`, `layers/*.png`).
 
 ## 2. Core CLI Reference (JSON via `--json`, `--file`, or `stdin`)
@@ -41,9 +44,10 @@ Coordinates are normalized `0.0..1.0` (`(0,0)` top-left). Colors are `[R, G, B]`
 # Batch Python script (50-300 strokes in 1 call)
 /Users/zmg/Documents/brush/brush_cli.py batch_script -j '{"code":"c.selection(\"set\", points=[[0.2,0.2],[0.8,0.2],[0.8,0.8],[0.2,0.8]], feather_px=1.2)\nc.stroke(\"midground\", \"smudge_paint\", [{\"points\":[[0.25,0.3,0.6],[0.75,0.7,0.7]]}], size_px=32, opacity=0.6)"}'
 
-# Inspect & Finish
+# Inspect, QA Log & Finish
 /Users/zmg/Documents/brush/brush_cli.py inspect --no-guides
 /Users/zmg/Documents/brush/brush_cli.py region --region-id 5 --grid
+/Users/zmg/Documents/brush/brush_cli.py qa-log -j '{"verdict":"pass","issue":"","repair":"","score":88}'
 /Users/zmg/Documents/brush/brush_cli.py layer props --name construction --visible false
 /Users/zmg/Documents/brush/brush_cli.py finish --title my_art --close
 ```

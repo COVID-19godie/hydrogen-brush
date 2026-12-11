@@ -113,3 +113,14 @@
 - `load_reference --mode lineart` 现在自动规范化（扩散模型的非白底输出不再被当成黑块）；新增 `brush_cli.py lineart-check`（输出 `lineart_gaps.png` / `lineart_closed.png` / `lineart_report.json`）。
 - 真实线稿实测（768×1376）约 0.1–0.6 秒；检出点多落在眼睛、嘴角等细节，符合人工观察。
 - 评分为经验值（critical −8 / 普通 −2），后续用更多真实线稿校准。
+
+## 7. 第 5 步实施记录（审稿闭环与分维度质检）
+
+- `engine/qa_metrics.py`：
+  - 新增 `hue_similarity`（色相直方图交集）与 `palette_hue_adherence`（画风色板贴合度）；参考图色相偏移过大时触发 `hue_drift_from_ref` 警告。
+  - 新增 `group_qa` 与 `qa_groups` 返回字段，将平铺指标拆分为 `tone`（明暗）、`color`（色彩/色相）、`structure`（结构/边缘对齐）、`containment`（选区外溢）四组，各自独立给出 `status` 与 `warnings`（保留原平铺字段以兼容）。
+- `engine/daemon.py`：
+  - `SessionState` 新增 `qa_log_count` 统计；`finish` 时计算最终 `qa_metrics` 并向 `qa_history.jsonl` 写入 `event="finish"` 基线记录。
+  - 若结束前未调用 `inspect` 或 `qa-log`，`finish` 返回 `qa_warnings`（`skipped_inspect` / `skipped_qa_log`），非阻塞但明确暴露跳过的审稿步骤。
+- `skills/brush-painter/SKILL.md`：将 `lineart-check` 与 `inspect → region → qa-log` 写为必经审稿门禁。
+- 测试：`tests/test_qa_metrics.py` 覆盖 `qa_groups` 路由、色相漂移、溢出归类与 `finish` 审稿警告闭环，全套 34 个测试通过。

@@ -30,6 +30,7 @@ class SessionState:
     created_at: float = field(default_factory=time.time)
     trace: list[dict[str, Any]] = field(default_factory=list)
     inspect_seq: int = 0
+    qa_log_count: int = 0
 
 
 _SESSIONS: dict[str, SessionState] = {}
@@ -1116,6 +1117,7 @@ def inspect_region(sid: str, req: RegionReq) -> dict[str, Any]:
 @app.post("/sessions/{sid}/qa-log")
 def log_qa_feedback(sid: str, req: QALogReq) -> dict[str, Any]:
     st = _get_session(sid)
+    st.qa_log_count += 1
     log_path = append_qa_history(
         st.out_dir,
         {
@@ -1175,6 +1177,25 @@ def finish_painting(sid: str, req: FinishReq) -> dict[str, Any]:
 
     ora_info = st.canvas.export_ora(st.out_dir / "project.ora", layers_dir=st.out_dir / "layers")
 
+    qa_metrics = _compute_session_qa(st, np.array(final_img.convert("RGB")))
+    qa_warnings: list[str] = []
+    if st.inspect_seq == 0:
+        qa_warnings.append("skipped_inspect: 结束导出前未调用 inspect 审稿")
+    if st.qa_log_count == 0:
+        qa_warnings.append("skipped_qa_log: 结束导出前未记录 qa-log 审稿结论")
+    append_qa_history(
+        st.out_dir,
+        {
+            "ts": round(time.time() - st.created_at, 3),
+            "event": "finish",
+            "inspect_seq": st.inspect_seq,
+            "qa_log_count": st.qa_log_count,
+            "qa_metrics": qa_metrics,
+            "qa_warnings": qa_warnings,
+            "trace_len": len(st.trace),
+        },
+    )
+
     if req.close_session:
         st.canvas.close()
         _SESSIONS.pop(sid, None)
@@ -1188,6 +1209,8 @@ def finish_painting(sid: str, req: FinishReq) -> dict[str, Any]:
         "timelapse_mp4": str(mp4_path),
         "trace_json": str(trace_path),
         "frames": len(st.canvas.timeline) if sid in _SESSIONS else "closed",
+        "qa_metrics": qa_metrics,
+        "qa_warnings": qa_warnings,
     }
 
 

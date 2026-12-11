@@ -14,6 +14,84 @@ import numpy as np
 from engine.style_loader import get_qa_profile, get_style_config
 
 
+QA_GROUPS = ("tone", "color", "structure", "containment")
+# warning code (text before ':') -> group. Unknown codes fall into "tone".
+_WARNING_GROUP = {
+    "low_contrast_flat": "tone",
+    "mostly_blank_or_washed": "tone",
+    "oversaturated_clipping": "color",
+    "high_saturation_for_ink": "color",
+    "hue_drift_from_ref": "color",
+    "low_ref_alignment": "structure",
+    "selection_bleed": "containment",
+}
+
+
+def _hue_hist(rgb: np.ndarray, bins: int = 36) -> np.ndarray | None:
+    """Saturation*value weighted hue histogram of the colourful pixels (None if the image is ~achromatic)."""
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    h = hsv[:, :, 0].astype(np.float32) * 2.0  # 0..360
+    sat = hsv[:, :, 1].astype(np.float32)
+    val = hsv[:, :, 2].astype(np.float32)
+    m = (sat > 40) & (val > 40)
+    if int(m.sum()) < 0.002 * m.size:
+        return None
+    w = (sat[m] / 255.0) * (val[m] / 255.0)
+    hist, _ = np.histogram(h[m], bins=bins, range=(0.0, 360.0), weights=w)
+    padded = np.pad(hist.astype(np.float32), 2, mode="wrap")
+    kernel = np.array([0.06, 0.24, 0.40, 0.24, 0.06], dtype=np.float32)
+    hist = np.convolve(padded, kernel, mode="valid")
+    tot = float(hist.sum())
+    return hist / tot if tot > 0 else None
+
+
+def hue_similarity(a_rgb: np.ndarray, b_rgb: np.ndarray) -> float | None:
+    """Histogram intersection (0..1) of hue distributions; None when either image has no colour."""
+    ha, hb = _hue_hist(a_rgb), _hue_hist(b_rgb)
+    if ha is None or hb is None:
+        return None
+    return float(np.minimum(ha, hb).sum())
+
+
+def palette_hue_adherence(rgb: np.ndarray, palette: dict[str, Any], tol_deg: float = 18.0) -> float | None:
+    """Share of the canvas's colourful pixels whose hue is within tol_deg of a style-palette hue."""
+    pal_h: list[float] = []
+    for c in palette.values():
+        if not (isinstance(c, (list, tuple)) and len(c) >= 3):
+            continue
+        hh, ss, vv = cv2.cvtColor(np.array([[c[:3]]], dtype=np.uint8), cv2.COLOR_RGB2HSV)[0, 0]
+        if ss > 40 and vv > 40:
+            pal_h.append(float(hh) * 2.0)
+    if not pal_h:
+        return None
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    m = (hsv[:, :, 1] > 40) & (hsv[:, :, 2] > 40)
+    if int(m.sum()) < 0.002 * m.size:
+        return None
+    h = hsv[:, :, 0][m].astype(np.float32) * 2.0
+    d = np.abs(h[:, None] - np.array(pal_h, dtype=np.float32)[None, :])
+    d = np.minimum(d, 360.0 - d).min(axis=1)
+    return float(np.mean(d <= tol_deg))
+
+
+def group_qa(metrics: dict[str, Any], warnings: list[str]) -> dict[str, dict[str, Any]]:
+    """Split flat QA output into tone / color / structure / containment buckets (flat keys stay for compat)."""
+    keys = {
+        "tone": ["luma_p05", "luma_p50", "luma_p95", "dynamic_range", "luma_std", "value_ratios"],
+        "color": ["sat_mean", "sat_p90", "oversaturated_ratio", "ref_hue_similarity", "palette_hue_adherence"],
+        "structure": ["edge_energy", "ref_edge_alignment"],
+        "containment": ["outside_selection_ratio"],
+    }
+    groups: dict[str, dict[str, Any]] = {
+        g: {"metrics": {k: metrics[k] for k in ks if k in metrics}, "warnings": []} for g, ks in keys.items()
+    }
+    for w in warnings:
+        groups[_WARNING_GROUP.get(w.split(":", 1)[0].strip(), "tone")]["warnings"].append(w)
+    for g in groups.values():
+        g["status"] = "warn" if g["warnings"] else "ok"
+    return groups
+
+
 def compute_canvas_qa(
     canvas_rgb: np.ndarray,
     ref_rgb: np.ndarray | None = None,
@@ -103,6 +181,20 @@ def compute_canvas_qa(
             if ref_align < 0.20:
                 warnings.append("low_ref_alignment: 画面边缘与参考图结构对齐度偏低")
 
+    if ref_rgb is not None:
+        ref_small = cv2.resize(ref_rgb[:, :, :3], (rgb.shape[1], rgb.shape[0]), interpolation=cv2.INTER_AREA)
+        hs = hue_similarity(rgb, ref_small)
+        if hs is not None:
+            metrics["ref_hue_similarity"] = round(hs, 3)
+            if hs < 0.30:
+                warnings.append("hue_drift_from_ref: 画面主色相与参考图差异较大，检查是否偏色")
+                score -= min(8.0, (0.30 - hs) * 30.0)
+    pal = (get_style_config(style) or {}).get("palette") if has_style_profile else None
+    if isinstance(pal, dict):
+        pa = palette_hue_adherence(rgb, pal)
+        if pa is not None:
+            metrics["palette_hue_adherence"] = round(pa, 3)  # informational only, no penalty
+
     if selection_mask is not None and paint_alpha is not None:
         mask_2d = selection_mask[:, :, 0] if selection_mask.ndim == 3 else selection_mask
         alpha_2d = paint_alpha[:, :, 0] if paint_alpha.ndim == 3 else paint_alpha
@@ -117,6 +209,7 @@ def compute_canvas_qa(
 
     metrics["qa_score"] = round(max(0.0, min(100.0, score)), 1)
     metrics["warnings"] = warnings
+    metrics["qa_groups"] = group_qa(metrics, warnings)
     return metrics
 
 
