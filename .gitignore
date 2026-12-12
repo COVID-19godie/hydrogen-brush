@@ -19,3 +19,10 @@ third_party/
 video_build/
 *.mp4
 !docs/showcase/*.mp4
+
+# Local study inputs and recovery artifacts
+/local-backups/
+/brush-update.bundle
+/reference.png
+/step10.png
+!demo/study.mp4
