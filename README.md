@@ -1,5 +1,7 @@
 # Hydrogen — 让 AI 逐笔绘画，让画师接着创作
 
+[English guide & latest oil engine](https://github.com/COVID-19godie/hydrogen-brush/tree/main-hydrogen) · [在线对比画作](https://covid-19godie.github.io/hydrogen-brush/) · [18 秒绘画回放](https://covid-19godie.github.io/hydrogen-brush/study.mp4)
+
 Hydrogen 是一个可编程绘画引擎。AI 可以用画笔铺色、塑形、调整光影。画师可以在 Krita、MyPaint 或 GIMP 中打开分层的 `.ora` 工程，修改其中一层，再交给 AI 继续画。
 
 ---
