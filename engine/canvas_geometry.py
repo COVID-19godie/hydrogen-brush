@@ -23,6 +23,7 @@ BRUSH_PRESETS: dict[str, str] = {
     "dry_brush": "classic/dry_brush.myb",
     "watercolor": "Dieterle/WateryFlatbrush.myb",
     "blend_paint": "classic/blend+paint.myb",
+    "oil_bristle": "classic/smudge+paint.myb",
     "smudge_paint": "classic/smudge+paint.myb",
     "blending_knife": "classic/blending_knife.myb",
     "wet_knife": "classic/wet_knife.myb",
@@ -64,14 +65,14 @@ BRUSH_ROLES: dict[str, dict[str, Any]] = {
         "max_px": 95.0,
         "default_px": 48.0,
         "default_brush": "blend_paint",
-        "allowed": {"blend_paint", "smudge_paint", "calligraphy", "impressionism", "imp_details", "dry_brush", "watercolor", "fan_brush", "splash"},
+        "allowed": {"oil_bristle", "blend_paint", "smudge_paint", "calligraphy", "impressionism", "imp_details", "dry_brush", "watercolor", "fan_brush", "splash"},
     },
     "medium": {
         "min_px": 8.0,
         "max_px": 26.0,
         "default_px": 14.0,
         "default_brush": "impressionism",
-        "allowed": {"blend_paint", "smudge_paint", "calligraphy", "pencil", "charcoal", "textured_ink", "impressionism", "imp_details", "dry_brush", "long_grass", "short_grass"},
+        "allowed": {"oil_bristle", "blend_paint", "smudge_paint", "calligraphy", "pencil", "charcoal", "textured_ink", "impressionism", "imp_details", "dry_brush", "long_grass", "short_grass"},
     },
     "fine": {
         "min_px": 1.2,
@@ -79,7 +80,7 @@ BRUSH_ROLES: dict[str, dict[str, Any]] = {
         "default_px": 2.4,
         "default_brush": "pencil",
         # Exclude splatter/giant-halo presets (pointy_ink, watercolor, fan_brush, splash) from fine details
-        "allowed": {"pencil", "charcoal", "imp_details", "smudge_paint", "blend_paint", "short_grass", "ink_blot", "eraser"},
+        "allowed": {"oil_bristle", "pencil", "charcoal", "imp_details", "smudge_paint", "blend_paint", "short_grass", "ink_blot", "eraser"},
     },
 }
 
@@ -284,6 +285,7 @@ class LayerMeta:
     has_clipping: bool = False
     dirty: bool = True
     cached_rgba: np.ndarray | None = None
+    oil: np.ndarray | None = None  # H x W x (height, wetness)
 
 
 def _km_pigment_mix(base_rgb: np.ndarray, src_rgb: np.ndarray, weight: np.ndarray) -> np.ndarray:

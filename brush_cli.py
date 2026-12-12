@@ -107,6 +107,8 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     # health
+    tech = sub.add_parser("techniques", help="List painting techniques or show one guide")
+    tech.add_argument("name", nargs="?")
     sub.add_parser("health", help="Check daemon health and active sessions")
 
     # init
@@ -234,6 +236,13 @@ def main() -> None:
     p_fin.add_argument("--close", action="store_true", help="Close session after export")
 
     args = parser.parse_args()
+    if args.cmd == "techniques":
+        from engine.techniques import describe
+        try:
+            print(describe(args.name))
+        except ValueError as exc:
+            parser.error(str(exc))
+        return
     _ensure_daemon()
 
     if args.cmd == "health":

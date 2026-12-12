@@ -11,6 +11,8 @@ import numpy as np
 import cv2
 from PIL import Image, ImageDraw
 
+from engine.oil_engine import OilMixin, PRESETS as OIL_PRESETS
+from engine.oil_bristles import tuft_paths
 from engine.canvas_board import TimelineFrame
 from engine.canvas_effects import EffectsMixin
 from engine.canvas_geometry import (
@@ -78,7 +80,7 @@ _LIBMP, _BRIDGE = _load_libs()
 
 
 
-class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
+class MyPaintCanvas(OilMixin, EffectsMixin, ReferenceMixin, CanvasIOMixin):
     """Multi-layer physical painting canvas powered by libmypaint + mypaint-brushes."""
 
     def __init__(
@@ -96,6 +98,8 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
                 bg_color = tuple(sp["bg_color"])
             paper_style = sp["paper_style"]
             grain = sp["grain"]
+        self.oil_angle = -45.0
+        self.oil_strength = .32
         self.style = style
         self.width = width
         self.height = height
@@ -111,7 +115,7 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
         self.active_layer: str = "background"
         self.guides_visible: bool = True
         self.timeline: list[TimelineFrame] = []
-        self._undo_stack: list[list[tuple[str, str, float, bool, bool, np.ndarray]]] = []
+        self._undo_stack: list[list[tuple[str, str, float, bool, bool, np.ndarray, np.ndarray | None]]] = []
         self._brushes: dict[str, int] = {}
         self.selection_mask: np.ndarray | None = None  # float32 (H, W, 1) in 0..1
         self.palette_info: dict[str, Any] | None = None
@@ -165,6 +169,8 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
             self.bg_color = bg_color
             bg_layer = next((l for l in self.layers if l.name == "background"), None)
             if bg_layer is not None:
+                bg_layer.oil = None
+                self._mark_dirty(self._find_idx("background"))
                 _BRIDGE.mp_layer_fill_rgba(bg_layer.ptr, bg_color[0], bg_color[1], bg_color[2], 255)
 
     def close(self) -> None:
@@ -176,6 +182,9 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
         self._brushes.clear()
 
     def _resolve_brush(self, brush_type: str, size_px: float | None, role: str | None) -> tuple[str, float | None]:
+        if brush_type in OIL_PRESETS:
+            _, sz = _resolve_brush_role("oil_bristle", size_px, role)
+            return brush_type, sz
         b_type, sz = _resolve_brush_role(brush_type, size_px, role)
         b_type, sz, warn = resolve_style_brush(self.style, b_type, sz)
         if warn:
@@ -264,7 +273,8 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
 
     def _push_undo(self) -> None:
         snap = [
-            (l.name, l.mix_mode, l.opacity, l.visible, l.has_clipping, self._get_layer_rgba(l).copy())
+            (l.name, l.mix_mode, l.opacity, l.visible, l.has_clipping, self._get_layer_rgba(l).copy(),
+             None if l.oil is None else l.oil.copy())
             for l in self.layers
         ]
         self._undo_stack.append(snap)
@@ -280,10 +290,10 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
             for l in self.layers:
                 _BRIDGE.mp_layer_destroy(l.ptr)
             self.layers = []
-            for name, mix_mode, opacity, visible, has_clipping, arr in snap:
+            for name, mix_mode, opacity, visible, has_clipping, arr, oil in snap:
                 ptr = _BRIDGE.mp_layer_create(self.width, self.height)
                 self._np_to_layer(ptr, arr)
-                self.layers.append(LayerMeta(name, ptr, mix_mode, opacity, visible, has_clipping))
+                self.layers.append(LayerMeta(name, ptr, mix_mode, opacity, visible, has_clipping, oil=oil))
             undone += 1
         self.capture_frame("refine", "all", note or f"撤销 {undone} 步")
         return undone
@@ -370,6 +380,7 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
             raise ValueError(f"Layer not found: {layer}")
         self._push_undo()
         _BRIDGE.mp_layer_clear(self.layers[idx].ptr)
+        self.layers[idx].oil = None
         self._mark_dirty(idx)
         self.capture_frame("refine", layer, note or f"清空图层 {layer}")
 
@@ -503,6 +514,16 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
         sketch: bool = False,
     ) -> int:
         brush_type, size_px = self._resolve_brush(brush_type, size_px, role)
+        if brush_type in OIL_PRESETS:
+            return self._draw_oil(layer, stage, brush_type, strokes, color, size_px, opacity, note, capture_every)
+        is_oil = brush_type == "oil_bristle"
+        if is_oil:
+            def has_paint(st):
+                strength = st.get("opacity") if st.get("opacity") is not None else opacity
+                return float(st.get("paint_load", 1.0)) > 0 and (strength is None or float(strength) > 0)
+
+            if not any(map(has_paint, strokes)):
+                return 0
         idx = self._find_idx(layer)
         if idx < 0:
             self.create_layer(layer)
@@ -522,6 +543,8 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
 
         drawn = 0
         for s_idx, st in enumerate(strokes):
+            if is_oil and not has_paint(st):
+                continue
             col = self._harmonize_color(st.get("color") or color or [25, 25, 30])
             h_v, s_v, v_v = colorsys.rgb_to_hsv(col[0] / 255.0, col[1] / 255.0, col[2] / 255.0)
             _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_COLOR_H, float(h_v))
@@ -605,9 +628,21 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
                     organic=float(st.get("organic", default_org)),
                     tilt_strength=float(st.get("tilt", 0.35)),
                     seed=s_idx + drawn + p_idx * 17,
-                    paint_load=float(st.get("paint_load", 1.0)),
+                    paint_load=1.0 if is_oil else float(st.get("paint_load", 1.0)),
                 )
-                _BRIDGE.mp_stroke_points(target_ptr, brush_ptr, arr.ctypes.data_as(ctypes.c_void_p), len(arr))
+                if is_oil:
+                    diameter = max(1., float(sz)) if sz is not None else 2 * math.exp(base_rad)
+                    for width, value, path in tuft_paths(
+                        arr, diameter, float(st.get("paint_load", 1.0)),
+                        int(st.get("seed", s_idx)) + p_idx * 17, st.get("bristle_count")
+                    ):
+                        _LIBMP.mypaint_brush_set_base_value(
+                            brush_ptr, SETTING_RADIUS_LOGARITHMIC, math.log(width * .5)
+                        )
+                        _LIBMP.mypaint_brush_set_base_value(brush_ptr, SETTING_COLOR_V, min(1., v_v * value))
+                        _BRIDGE.mp_stroke_points(target_ptr, brush_ptr, path.ctypes.data_as(ctypes.c_void_p), len(path))
+                else:
+                    _BRIDGE.mp_stroke_points(target_ptr, brush_ptr, arr.ctypes.data_as(ctypes.c_void_p), len(arr))
             drawn += 1
 
             if capture_every > 0 and (s_idx + 1) % capture_every == 0 and (s_idx + 1) < len(strokes):
@@ -630,6 +665,9 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
             out_rgba = before_rgba.copy()
             out_rgba[:, :, 3] = np.clip(out_rgba[:, :, 3].astype(np.float32) * (1.0 - mask_a), 0, 255).astype(np.uint8)
             self._np_to_layer(layer_ptr, out_rgba)
+            if self.layers[idx].oil is not None:
+                self.layers[idx].oil[:, :, 0] *= 1.0 - mask_a
+                self.layers[idx].oil[out_rgba[:, :, 3] == 0] = 0
             _BRIDGE.mp_layer_destroy(erase_tmp_ptr)
         self._mark_dirty(idx)
         if not is_eraser and before_rgba is not None:
@@ -1179,6 +1217,14 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
                     return res
                 return canvas.draw_brush_strokes(layer=layer, brush_type=brush_type, strokes=strokes, **kw)
 
+            def technique(self, layer: str, name: str, strokes: list[dict[str, Any]], **kw: Any) -> int:
+                from engine.techniques import prepare
+                brush, paths = prepare(name, strokes)
+                if not paths:
+                    return 0
+                kw.setdefault("capture_every", 0)
+                return self.stroke(layer, brush, paths, **kw)
+
             def dabs(self, layer: str, brush_type: str, x: float, y: float, w: float, h: float, **kw: Any) -> int:
                 kw.setdefault("stage", "blockin")
                 return canvas.draw_dab_cluster(layer=layer, brush_type=brush_type, x=x, y=y, w=w, h=h, **kw)
@@ -1208,6 +1254,13 @@ class MyPaintCanvas(EffectsMixin, ReferenceMixin, CanvasIOMixin):
 
             def clear_layer(self, layer: str) -> None:
                 canvas.clear_layer(layer)
+
+            def oil_light(self, angle: float = -45.0, strength: float = .32) -> None:
+                canvas.oil_angle = float(angle) % 360
+                canvas.oil_strength = _clamp01(strength)
+
+            def dry_oil(self, layer: str, fraction: float = 1.0) -> None:
+                canvas.dry_oil(layer, fraction)
 
             def impasto(self, layer: str, strength: float = 0.5, **kw: Any) -> None:
                 raise ValueError(

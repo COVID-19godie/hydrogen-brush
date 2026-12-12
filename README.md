@@ -1,5 +1,8 @@
 # Hydrogen Brush — 会用物理笔刷、能交给人接着画的 AI 绘画引擎
 
+[画师手册](docs/ARTIST_GUIDE.md) · 选画笔、提修改意见、交付分层作品
+
+
 > **Built & Painted by Hydrogen** — 基于 `libmypaint` 物理笔刷引擎、对比度像素级分区上色、赛璐珞防穿模算法与 `.ora` 开放分层工程协议的 AI 绘画系统。AI 画完的每一张作品，人类画师都可以直接在 Krita / MyPaint / GIMP 中打开继续精修，甚至再交回给 AI 续画。
 
 ---

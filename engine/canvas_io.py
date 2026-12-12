@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from engine.canvas_board import TimelineFrame
+from engine.oil_engine import light
 from engine.canvas_geometry import _blend_layer
 
 class CanvasIOMixin:
@@ -82,7 +83,8 @@ class CanvasIOMixin:
         self._np_to_layer(self.layers[l_idx].ptr, rgba)
         self._mark_dirty(l_idx)
 
-    def render(self, include_guides: bool | None = None, grayscale: bool = False, grid: bool = False) -> Image.Image:
+    def render(self, include_guides: bool | None = None, grayscale: bool = False, grid: bool = False,
+               *, relief: bool = True, light_angle: float | None = None) -> Image.Image:
         self.apply_cel_anti_clipping()
         show_guides = self.guides_visible if include_guides is None else include_guides
         comp = np.zeros((self.height, self.width, 3), dtype=np.float32)
@@ -101,6 +103,11 @@ class CanvasIOMixin:
                 rgba[:, :, 3] = np.clip(rgba[:, :, 3].astype(np.float32) * clip_a, 0, 255).astype(np.uint8)
             else:
                 prev_rgba = rgba
+            if relief and l.oil is not None and self.oil_strength:
+                angle = self.oil_angle if light_angle is None else light_angle
+                delta = light(l.oil[:, :, 0], self.canvas_height, angle, self.oil_strength)
+                rgba = rgba.copy()
+                rgba[:, :, :3] = np.clip(np.rint(rgba[:, :, :3]+255*delta), 0, 255).astype(np.uint8)
             comp = _blend_layer(comp, rgba, l.mix_mode, l.opacity)
 
         if self._grain_map is not None and self.grain > 0.0:
@@ -212,6 +219,9 @@ class CanvasIOMixin:
             l_dir.mkdir(parents=True, exist_ok=True)
 
         root = ET.Element("image", {"version": "0.0.5", "w": str(self.width), "h": str(self.height)})
+        if any(l.oil is not None for l in self.layers):
+            root.attrib.update(oil_version="1", oil_angle=str(self.oil_angle),
+                               oil_strength=str(self.oil_strength), paper=self.paper_style, grain=str(self.grain))
         stack = ET.SubElement(root, "stack")
 
         layer_files: list[str] = []
@@ -227,6 +237,8 @@ class CanvasIOMixin:
                 buf = io.BytesIO()
                 Image.fromarray(rgba, mode="RGBA").save(buf, format="PNG")
                 zf.writestr(rel_png, buf.getvalue())
+                if l.oil is not None:
+                    zf.writestr(rel_png + ".oil", l.oil.astype("<f4", copy=False).tobytes())
 
                 if l_dir is not None:
                     out_png = l_dir / f"{idx:02d}_{safe_name}.png"
@@ -237,6 +249,7 @@ class CanvasIOMixin:
                     stack,
                     "layer",
                     {
+                        **({"oil_clip": "1"} if l.has_clipping and "oil_version" in root.attrib else {}),
                         "name": l.name,
                         "src": rel_png,
                         "x": "0",
@@ -288,6 +301,11 @@ class CanvasIOMixin:
             w = int(root.attrib.get("w", "1024"))
             h = int(root.attrib.get("h", "1024"))
             canvas = cls(width=w, height=h, style=style)
+            has_oil = root.get("oil_version") == "1"
+            if has_oil:
+                canvas.oil_angle = float(root.attrib["oil_angle"])
+                canvas.oil_strength = float(root.attrib["oil_strength"])
+                canvas.set_paper_style(root.attrib["paper"],grain=float(root.attrib["grain"]))
             # Remove default layers before restoring stack bottom-to-top
             for l in canvas.layers:
                 from engine.mypaint_canvas import _BRIDGE
@@ -305,7 +323,13 @@ class CanvasIOMixin:
                 mix_mode = _INV_OP.get(el.attrib.get("composite-op", "svg:src-over"), "normal")
 
                 canvas.create_layer(name, mix_mode=mix_mode, opacity=opacity)
-                meta = canvas.layers[-1]
+                meta = canvas.layers[canvas._find_idx(name)]
+                if has_oil:
+                    meta.has_clipping = el.get("oil_clip") == "1"
+                    if src + ".oil" in zf.namelist():
+                        if zf.getinfo(src + ".oil").file_size != w*h*8:
+                            raise ValueError("Invalid oil field dimensions")
+                        meta.oil = np.frombuffer(zf.read(src + ".oil"), dtype="<f4").reshape(h,w,2).copy()
                 meta.visible = visible
                 if src and src in zf.namelist():
                     with Image.open(io.BytesIO(zf.read(src))) as im:

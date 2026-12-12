@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 import numpy as np
 from pydantic import BaseModel
 
-from engine.mypaint_canvas import BRUSH_PRESETS, STYLE_PRESETS, MyPaintCanvas
+from engine.mypaint_canvas import OIL_PRESETS, BRUSH_PRESETS, STYLE_PRESETS, MyPaintCanvas
 from engine.style_loader import get_style_guide_path, get_style_preset_compat, list_styles
 from engine.qa_metrics import append_qa_history, compute_canvas_qa, mask_to_norm_bbox
 from engine.timelapse import export_timelapse_mp4
@@ -469,7 +469,7 @@ def health() -> dict[str, Any]:
     return {
         "ok": not caps["core_missing"],
         "capabilities": caps,
-        "presets": list(BRUSH_PRESETS.keys()),
+        "presets": list(BRUSH_PRESETS) + list(OIL_PRESETS),
         "sessions": [
             {"session_id": s.session_id, "out_dir": str(s.out_dir), "frames": len(s.canvas.timeline)}
             for s in _SESSIONS.values()
@@ -513,7 +513,7 @@ def init_session(req: InitReq) -> dict[str, Any]:
         "workflow_mode": canvas.workflow_mode,
         "from_ora": req.from_ora,
         "layers": canvas.list_layers(),
-        "presets": style_cfg["allowed_brushes"] if style_cfg else list(BRUSH_PRESETS.keys()),
+        "presets": style_cfg["allowed_brushes"] if style_cfg else list(BRUSH_PRESETS) + list(OIL_PRESETS),
         "styles": available_styles,
     }
     if req.style and style_cfg:
