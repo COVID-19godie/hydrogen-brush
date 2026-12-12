@@ -1,6 +1,6 @@
-# Hydrogen Brush — 会用物理笔刷、能交给人接着画的 AI 绘画引擎
+# Hydrogen — 让 AI 逐笔绘画，让画师接着创作
 
-> **Built & Painted by Hydrogen** — 基于 `libmypaint` 物理笔刷引擎、对比度像素级分区上色、赛璐珞防穿模算法与 `.ora` 开放分层工程协议的 AI 绘画系统。AI 画完的每一张作品，人类画师都可以直接在 Krita / MyPaint / GIMP 中打开继续精修，甚至再交回给 AI 续画。
+Hydrogen 是一个可编程绘画引擎。AI 可以用画笔铺色、塑形、调整光影。画师可以在 Krita、MyPaint 或 GIMP 中打开分层的 `.ora` 工程，修改其中一层，再交给 AI 继续画。
 
 ---
 
@@ -88,9 +88,3 @@ hydrogen-brush/
 ├── assets/                     # 笔刷预设与参考资源
 └── pyproject.toml              # uv 依赖配置
 ```
-
----
-
-## 🤝 致谢
-
-本项目引擎架构、画风预设、算法优化与展示作品均由 **Hydrogen** 协同完成。
