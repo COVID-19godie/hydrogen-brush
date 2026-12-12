@@ -127,6 +127,9 @@ def export_timelapse_mp4(
         "-i",
         "-",
         "-an",
+        # libx264 要求宽高为偶数：奇数尺寸（如 1150x925）直接编码会报错，这里补 1px 黑边
+        "-vf",
+        "pad=ceil(iw/2)*2:ceil(ih/2)*2",
         "-c:v",
         "libx264",
         "-pix_fmt",
