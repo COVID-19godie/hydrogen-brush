@@ -11,11 +11,30 @@ dependencies = [
     "pillow>=10.4.0",
     "numpy>=1.26.0",
     "pyyaml>=6.0.2",
+    "opencv-python-headless>=4.10.0",
+    "scipy>=1.13.0",
+    "scikit-image>=0.24.0",
+]
+
+[project.optional-dependencies]
+# AI region segmentation (SAM 2.1 / FastSAM) and the Paint-Transformer pipeline
+vision = [
     "torch>=2.2.0",
     "torchvision>=0.17.0",
     "onnxruntime>=1.19.0",
-    "opencv-python-headless>=4.10.0",
-    "scipy>=1.13.0",
-    "google-genai>=3.5.0",
-    "playwright>=1.65.3",
+    "sam2>=1.1.0",
+    "huggingface-hub>=2.7.0",
+    "transformers>=4.46.0",
+    "kornia>=0.7.3",
 ]
+# legacy/gemini_painter, legacy/mypaint_painter
+gemini = ["google-genai>=3.5.0"]
+# legacy/klecks_* (browser painting)
+video = ["playwright>=1.65.3"]
+all = ["brush[vision,gemini,video]"]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

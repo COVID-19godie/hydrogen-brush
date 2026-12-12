@@ -1,0 +1,15 @@
+{
+  "background": "sky",
+  "regions": [
+    {"name":"woman","kind":"figure","point":[0.588,0.185]},
+    {"name":"parasol","kind":"radial","point":[0.434,0.087],"origin":[0.435,0.045]},
+    {"name":"boy","kind":"figure","point":[0.273,0.648]},
+    {"name":"jacket","kind":"cloth","point":[0.611,0.31],"direction":-44},
+    {"name":"skirt","kind":"cloth","point":[0.571,0.52],"direction":-48},
+    {"name":"meadow","kind":"grass","point":[0.51,0.86]},
+    {"name":"face","kind":"detail","box":[0.54,0.151,0.639,0.238]},
+    {"name":"boy_face","kind":"detail","box":[0.244,0.546,0.307,0.594]},
+    {"name":"hand","kind":"detail","box":[0.502,0.293,0.546,0.36]},
+    {"name":"shaft","kind":"line","line":[[0.435,0.073],[0.526,0.323]],"width":0.006}
+  ]
+}

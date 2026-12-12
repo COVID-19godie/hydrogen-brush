@@ -1,0 +1,50 @@
+{
+  "name": "boneless_watercolor",
+  "label": "没骨水彩 (Boneless Watercolor)",
+  "paper": {
+    "bg_color": [250, 247, 240],
+    "paper_style": "watercolor",
+    "grain": 0.45
+  },
+  "base_layers": [
+    {"name": "wet_underwash", "mix_mode": "normal", "opacity": 1.0, "clip": false},
+    {"name": "mid_glaze", "mix_mode": "pigment", "opacity": 0.9, "clip": false},
+    {"name": "focal_darks", "mix_mode": "normal", "opacity": 1.0, "clip": false},
+    {"name": "highlights", "mix_mode": "normal", "opacity": 0.9, "clip": false}
+  ],
+  "lighting": {
+    "pipeline": "watercolor_depth",
+    "model": "depth_anything_v2_vits",
+    "shadow_layer": "mid_glaze",
+    "shadow_mix": "pigment",
+    "highlight_layer": "highlights",
+    "highlight_mix": "soft_light",
+    "glow_layer": "highlights",
+    "glow_mix": "screen"
+  },
+  "brushes": {
+    "allowed": ["smudge_paint", "blend_paint", "calligraphy", "pencil", "dry_brush", "eraser"],
+    "fallback": "smudge_paint",
+    "limits": {
+      "pencil": {"max_px": 3.0},
+      "dry_brush": {"max_px": 3.5}
+    }
+  },
+  "palette": {
+    "paper_highlight": [250, 247, 240],
+    "warm_amber": [248, 174, 48],
+    "vermilion": [204, 58, 18],
+    "celadon": [186, 214, 218],
+    "cobalt_slate": [74, 118, 140],
+    "sap_green": [128, 168, 66],
+    "forest_green": [58, 96, 38],
+    "shadow_lavender": [158, 162, 182]
+  },
+  "qa_profile": {
+    "min_dynamic_range": 65.0,
+    "min_luma_std": 20.0,
+    "min_dark_ratio": 0.02,
+    "max_light_ratio": 0.86,
+    "max_oversat_ratio": 0.15
+  }
+}

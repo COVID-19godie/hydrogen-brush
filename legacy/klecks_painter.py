@@ -10,7 +10,7 @@ import numpy as np
 from google import genai
 from PIL import Image
 
-from engine.klecks_bridge import KlecksBridge
+from legacy.klecks_bridge import KlecksBridge
 from engine.timelapse import export_timelapse_mp4
 
 SYSTEM_INSTRUCTION = """You are a master human-like digital illustrator painting on Klecks (a professional multi-layer raster studio).

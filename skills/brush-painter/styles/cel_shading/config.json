@@ -1,0 +1,51 @@
+{
+  "name": "cel_shading",
+  "label": "赛璐珞平涂 (Cel Shading Anime)",
+  "paper": {
+    "bg_color": [252, 252, 255],
+    "paper_style": "none",
+    "grain": 0.0
+  },
+  "base_layers": [
+    {"name": "base_color", "mix_mode": "normal", "opacity": 1.0, "clip": false},
+    {"name": "cel_shadow", "mix_mode": "multiply", "opacity": 0.78, "clip": true},
+    {"name": "rim_highlight", "mix_mode": "color_dodge", "opacity": 0.65, "clip": true},
+    {"name": "fx_accents", "mix_mode": "add", "opacity": 0.90, "clip": false}
+  ],
+  "lighting": {
+    "pipeline": "cel_hybrid",
+    "model": "sprite2normal",
+    "shadow_layer": "cel_shadow",
+    "shadow_mix": "multiply",
+    "highlight_layer": "rim_highlight",
+    "highlight_mix": "color_dodge",
+    "glow_layer": "fx_accents",
+    "glow_mix": "add"
+  },
+  "brushes": {
+    "allowed": ["calligraphy", "smudge_paint", "pencil", "eraser"],
+    "fallback": "calligraphy",
+    "limits": {
+      "pencil": {"min_px": 1.4, "max_px": 2.6}
+    }
+  },
+  "palette": {
+    "line_indigo": [44, 36, 56],
+    "skin_base": [254, 226, 206],
+    "skin_shadow": [228, 174, 166],
+    "blush_coral": [244, 138, 132],
+    "hair_sky": [98, 164, 232],
+    "hair_shadow": [58, 94, 172],
+    "ribbon_crimson": [226, 72, 92],
+    "ribbon_shadow": [156, 38, 68],
+    "cloth_white": [242, 246, 254],
+    "cloth_shadow": [182, 196, 228]
+  },
+  "qa_profile": {
+    "min_dynamic_range": 70.0,
+    "min_luma_std": 22.0,
+    "min_dark_ratio": 0.02,
+    "max_light_ratio": 0.80,
+    "max_oversat_ratio": 0.25
+  }
+}

@@ -11,7 +11,9 @@ from fastapi import FastAPI, HTTPException
 import numpy as np
 from pydantic import BaseModel
 
-from engine.mypaint_canvas import BRUSH_PRESETS, STYLE_PRESETS, MyPaintCanvas
+from engine.mypaint_canvas import OIL_PRESETS, BRUSH_PRESETS, STYLE_PRESETS, MyPaintCanvas
+from engine.style_loader import get_style_guide_path, get_style_preset_compat, list_styles
+from engine.qa_metrics import append_qa_history, compute_canvas_qa, mask_to_norm_bbox
 from engine.timelapse import export_timelapse_mp4
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -28,6 +30,7 @@ class SessionState:
     created_at: float = field(default_factory=time.time)
     trace: list[dict[str, Any]] = field(default_factory=list)
     inspect_seq: int = 0
+    qa_log_count: int = 0
 
 
 _SESSIONS: dict[str, SessionState] = {}
@@ -53,6 +56,8 @@ class InitReq(BaseModel):
     grain: float = 0.25
     style: str | None = None
     from_ora: str | None = None
+    workflow_mode: str = "free"
+    instruction: str | None = None
 
 
 class LayerCreateReq(BaseModel):
@@ -243,6 +248,56 @@ class LightVolumeReq(BaseModel):
     note: str = ""
 
 
+class SetLightReq(BaseModel):
+    direction: str | list[float] | None = None
+    light_pos: list[float] | None = None
+    mood: str = "neutral"
+    light_color: list[int] | None = None
+    shadow_color: list[int] | None = None
+    rim_color: list[int] | None = None
+    ambient: float | None = None
+    intensity: float = 1.0
+
+
+class ShadeRegionReq(BaseModel):
+    region_id: int | None = None
+    layer: str | None = None
+    material: str = "matte"
+    material_overrides: dict[str, Any] | None = None
+    highlight_intensity: float | None = None
+    rim_intensity: float | None = None
+    curves: list[dict[str, Any]] | None = None
+    shadow_layer: str | None = None
+    highlight_layer: str | None = None
+    stage: str = "lighting"
+    note: str = ""
+
+
+class ShadeRegionsReq(BaseModel):
+    groups: dict[str, list[int]]
+    curves_by_region: dict[str, list[dict[str, Any]]] | None = None
+    overrides_by_material: dict[str, dict[str, Any]] | None = None
+    highlight_intensity: float | None = None
+    rim_intensity: float | None = None
+    shadow_layer: str | None = None
+    highlight_layer: str | None = None
+    stage: str = "lighting"
+    note: str = ""
+
+
+class GlowReq(BaseModel):
+    points: list[dict[str, Any]] | None = None
+    curves: list[list[list[float]]] | None = None
+    region_id: int | None = None
+    color: list[int] | None = None
+    radius_px: float = 48.0
+    intensity: float = 0.85
+    glow_layer: str | None = None
+    mix_mode: str | None = None
+    stage: str = "lighting"
+    note: str = ""
+
+
 class ImpastoReq(BaseModel):
     layer: str
     stage: str = "detail"
@@ -259,17 +314,47 @@ class WatercolorBleedReq(BaseModel):
     note: str = ""
 
 
+class InkWashReq(BaseModel):
+    layer: str
+    color: list[int] | None = None
+    points: list[list[float]] | None = None
+    opacity: float = 0.42
+    end_opacity: float | None = None
+    grad_from: list[float] | None = None
+    grad_to: list[float] | None = None
+    feather_px: float = 3.5
+    grain_strength: float = 0.20
+    bleed_px: float = 1.6
+    edge_dark: float = 0.22
+    stage: str = "ink_wash"
+    note: str = ""
+
+
 class ReferenceReq(BaseModel):
     image_path: str
     mode: str = "sketch"
     opacity: float | None = None
     note: str = ""
     line_color: list[int] | None = None
+    workflow_mode: str | None = None
+    instruction: str | None = None
+    auto_preprocess: bool = True
+
+
+class ModeReq(BaseModel):
+    mode: str = "free"
+    instruction: str | None = None
+
+
+class LineartCheckReq(BaseModel):
+    max_gap_px: float | None = None
 
 
 class AnalyzeRefReq(BaseModel):
     n_colors: int = 8
     n_contours: int = 24
+    method: str = "auto"  # auto | trapped_ball | color_regions | sam2 | legacy_cv
+    max_regions: int = 240
 
 
 class SegmentRefReq(BaseModel):
@@ -348,14 +433,25 @@ class InspectReq(BaseModel):
 
 
 class RegionReq(BaseModel):
-    x0: float
-    y0: float
-    x1: float
-    y1: float
+    x0: float | None = None
+    y0: float | None = None
+    x1: float | None = None
+    y1: float | None = None
+    region_id: int | None = None
     include_guides: bool = False
     out_dim: int = 768
     grid: bool = False
     out_path: str | None = None
+
+
+class QALogReq(BaseModel):
+    verdict: str = "pass"  # pass | warn | fail
+    issue: str = ""
+    repair: str = ""
+    score: float | None = None
+    region_id: int | None = None
+    bbox: list[float] | None = None
+    stage: str | None = None
 
 
 class FinishReq(BaseModel):
@@ -367,9 +463,13 @@ class FinishReq(BaseModel):
 
 @app.get("/health")
 def health() -> dict[str, Any]:
+    from engine.capabilities import probe
+
+    caps = probe()
     return {
-        "ok": True,
-        "presets": list(BRUSH_PRESETS.keys()),
+        "ok": not caps["core_missing"],
+        "capabilities": caps,
+        "presets": list(BRUSH_PRESETS) + list(OIL_PRESETS),
         "sessions": [
             {"session_id": s.session_id, "out_dir": str(s.out_dir), "frames": len(s.canvas.timeline)}
             for s in _SESSIONS.values()
@@ -384,10 +484,11 @@ def init_session(req: InitReq) -> dict[str, Any]:
         _SESSIONS[sid].canvas.close()
     out_dir = Path(req.out_dir).resolve() if req.out_dir else (DEFAULT_SESSIONS_ROOT / sid)
     out_dir.mkdir(parents=True, exist_ok=True)
-    if req.style and req.style not in STYLE_PRESETS:
+    available_styles = list_styles()
+    if req.style and req.style not in available_styles:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown style '{req.style}'. Available: {list(STYLE_PRESETS.keys())}",
+            detail=f"Unknown style '{req.style}'. Available: {available_styles}",
         )
     bg = (int(req.bg_color[0]), int(req.bg_color[1]), int(req.bg_color[2]))
     if req.from_ora:
@@ -399,20 +500,34 @@ def init_session(req: InitReq) -> dict[str, Any]:
         canvas = MyPaintCanvas(width=req.width, height=req.height, bg_color=bg, grain=req.grain, style=req.style)
     st = SessionState(session_id=sid, out_dir=out_dir, canvas=canvas)
     _record(st, "init", req.model_dump())
+    if req.workflow_mode and req.workflow_mode != "free":
+        canvas.set_workflow_mode(req.workflow_mode, instruction=req.instruction)
     _SESSIONS[sid] = st
+    style_cfg = get_style_preset_compat(req.style) if req.style else None
     resp: dict[str, Any] = {
         "session_id": sid,
         "out_dir": str(out_dir),
         "width": canvas.width,
         "height": canvas.height,
         "style": req.style,
+        "workflow_mode": canvas.workflow_mode,
         "from_ora": req.from_ora,
         "layers": canvas.list_layers(),
-        "presets": list(BRUSH_PRESETS.keys()),
-        "styles": list(STYLE_PRESETS.keys()),
+        "presets": style_cfg["allowed_brushes"] if style_cfg else list(BRUSH_PRESETS) + list(OIL_PRESETS),
+        "styles": available_styles,
     }
-    if req.style:
-        resp["style_guide"] = STYLE_PRESETS[req.style]
+    if req.style and style_cfg:
+        resp["style_guide"] = {
+            "label": style_cfg["label"],
+            "bg_color": style_cfg["bg_color"],
+            "paper_style": style_cfg["paper_style"],
+            "grain": style_cfg["grain"],
+            "allowed_brushes": style_cfg["allowed_brushes"],
+            "palette": style_cfg["palette"],
+        }
+        style_rule_path = get_style_guide_path(req.style)
+        if style_rule_path and style_rule_path.is_file():
+            resp["style_rule_file"] = str(style_rule_path)
     return resp
 
 
@@ -515,7 +630,10 @@ def draw_stroke(sid: str, req: StrokeReq) -> dict[str, Any]:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     _record(st, "stroke", req.model_dump())
-    return {"session_id": sid, "strokes_drawn": n, "frames": len(st.canvas.timeline)}
+    out: dict[str, Any] = {"session_id": sid, "strokes_drawn": n, "frames": len(st.canvas.timeline)}
+    if warns := st.canvas.pop_brush_warnings():
+        out["warnings"] = warns
+    return out
 
 
 @app.post("/sessions/{sid}/hatch")
@@ -523,7 +641,10 @@ def draw_hatch(sid: str, req: HatchReq) -> dict[str, Any]:
     st = _get_session(sid)
     n = st.canvas.draw_hatch(**req.model_dump())
     _record(st, "hatch", req.model_dump())
-    return {"session_id": sid, "strokes_drawn": n, "frames": len(st.canvas.timeline)}
+    out: dict[str, Any] = {"session_id": sid, "strokes_drawn": n, "frames": len(st.canvas.timeline)}
+    if warns := st.canvas.pop_brush_warnings():
+        out["warnings"] = warns
+    return out
 
 
 @app.post("/sessions/{sid}/strands")
@@ -531,7 +652,10 @@ def draw_strands(sid: str, req: StrandsReq) -> dict[str, Any]:
     st = _get_session(sid)
     n = st.canvas.draw_strands(**req.model_dump())
     _record(st, "strands", req.model_dump())
-    return {"session_id": sid, "strokes_drawn": n, "frames": len(st.canvas.timeline)}
+    out: dict[str, Any] = {"session_id": sid, "strokes_drawn": n, "frames": len(st.canvas.timeline)}
+    if warns := st.canvas.pop_brush_warnings():
+        out["warnings"] = warns
+    return out
 
 
 @app.post("/sessions/{sid}/dabs")
@@ -539,7 +663,10 @@ def draw_dabs(sid: str, req: DabsReq) -> dict[str, Any]:
     st = _get_session(sid)
     n = st.canvas.draw_dab_cluster(**req.model_dump())
     _record(st, "dabs", req.model_dump())
-    return {"session_id": sid, "strokes_drawn": n, "frames": len(st.canvas.timeline)}
+    out: dict[str, Any] = {"session_id": sid, "strokes_drawn": n, "frames": len(st.canvas.timeline)}
+    if warns := st.canvas.pop_brush_warnings():
+        out["warnings"] = warns
+    return out
 
 
 @app.post("/sessions/{sid}/smudge")
@@ -557,6 +684,8 @@ def manage_selection(sid: str, req: SelectionReq) -> dict[str, Any]:
         res = st.canvas.clear_selection()
     elif req.action == "invert":
         res = st.canvas.invert_selection()
+    elif req.action == "zone":
+        res = st.canvas.set_selection_zone(name=req.shape, feather_px=req.feather_px)
     else:
         res = st.canvas.set_selection(
             points=req.points,
@@ -592,8 +721,57 @@ def fill_shape(sid: str, req: FillShapeReq) -> dict[str, Any]:
 def light_volume(sid: str, req: LightVolumeReq) -> dict[str, Any]:
     raise HTTPException(
         status_code=400,
-        detail="light_volume is disabled to prevent 3D plastic shading. Paint light & shadow masses with directional brushstrokes.",
+        detail="light_volume is disabled to prevent 3D plastic shading. Use /set_light + /shade_region or /shade_regions.",
     )
+
+
+@app.post("/sessions/{sid}/mode")
+def set_mode_ep(sid: str, req: ModeReq) -> dict[str, Any]:
+    st = _get_session(sid)
+    res = st.canvas.set_workflow_mode(req.mode, instruction=req.instruction)
+    _record(st, "mode", req.model_dump())
+    return {"session_id": sid, **res}
+
+
+@app.post("/sessions/{sid}/set_light")
+def set_light_ep(sid: str, req: SetLightReq) -> dict[str, Any]:
+    st = _get_session(sid)
+    res = st.canvas.set_light(**req.model_dump())
+    _record(st, "set_light", req.model_dump())
+    return {"session_id": sid, "light": res}
+
+
+@app.post("/sessions/{sid}/shade_region")
+def shade_region_ep(sid: str, req: ShadeRegionReq) -> dict[str, Any]:
+    st = _get_session(sid)
+    try:
+        res = st.canvas.shade_region(**req.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record(st, "shade_region", req.model_dump())
+    return {"session_id": sid, **res, "frames": len(st.canvas.timeline)}
+
+
+@app.post("/sessions/{sid}/shade_regions")
+def shade_regions_ep(sid: str, req: ShadeRegionsReq) -> dict[str, Any]:
+    st = _get_session(sid)
+    try:
+        res = st.canvas.shade_regions(**req.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record(st, "shade_regions", req.model_dump())
+    return {"session_id": sid, **res, "frames": len(st.canvas.timeline)}
+
+
+@app.post("/sessions/{sid}/glow")
+def glow_ep(sid: str, req: GlowReq) -> dict[str, Any]:
+    st = _get_session(sid)
+    try:
+        res = st.canvas.apply_glow(**req.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record(st, "glow", req.model_dump())
+    return {"session_id": sid, **res, "frames": len(st.canvas.timeline)}
 
 
 @app.post("/sessions/{sid}/impasto")
@@ -615,6 +793,17 @@ def watercolor_bleed(sid: str, req: WatercolorBleedReq) -> dict[str, Any]:
     return {"session_id": sid, "layer": req.layer, "frames": len(st.canvas.timeline)}
 
 
+@app.post("/sessions/{sid}/ink_wash")
+def ink_wash(sid: str, req: InkWashReq) -> dict[str, Any]:
+    st = _get_session(sid)
+    try:
+        st.canvas.ink_wash(**req.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record(st, "ink_wash", req.model_dump())
+    return {"session_id": sid, "layer": req.layer, "frames": len(st.canvas.timeline)}
+
+
 @app.post("/sessions/{sid}/reference")
 def load_reference(sid: str, req: ReferenceReq) -> dict[str, Any]:
     st = _get_session(sid)
@@ -632,13 +821,39 @@ def analyze_ref(sid: str, req: AnalyzeRefReq) -> dict[str, Any]:
     preview_path = st.out_dir / "ref_structure.png"
     try:
         res = st.canvas.analyze_reference(
-            n_colors=req.n_colors, n_contours=req.n_contours, preview_path=str(preview_path)
+            n_colors=req.n_colors,
+            n_contours=req.n_contours,
+            preview_path=str(preview_path),
+            method=req.method,
+            max_regions=req.max_regions,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     analysis_json = st.out_dir / "ref_analysis.json"
     analysis_json.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"session_id": sid, "analysis_json": str(analysis_json), **res}
+
+
+@app.post("/sessions/{sid}/lineart_check")
+def lineart_check(sid: str, req: LineartCheckReq) -> dict[str, Any]:
+    st = _get_session(sid)
+    try:
+        res = st.canvas.diagnose_lineart(out_dir=st.out_dir, max_gap_px=req.max_gap_px)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    (st.out_dir / "lineart_report.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"session_id": sid, **res}
+
+
+@app.post("/sessions/{sid}/photo_lighting")
+def photo_lighting_ep(sid: str) -> dict[str, Any]:
+    st = _get_session(sid)
+    try:
+        res = st.canvas.analyze_photo_lighting(out_dir=st.out_dir)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record(st, "photo_lighting", {})
+    return {"session_id": sid, **res}
 
 
 @app.post("/sessions/{sid}/segment_ref")
@@ -791,12 +1006,29 @@ _CRITIQUE_CHECKLIST = [
 ]
 
 
+def _compute_session_qa(st: SessionState, clean_rgb: np.ndarray) -> dict[str, Any]:
+    """Compute local CV metrics against current canvas, optional reference, and active selection."""
+    paint_alpha = None
+    if st.canvas.selection_mask is not None and st.canvas.layers:
+        layer = st.canvas.layers[st.canvas.active_layer_idx]
+        paint_alpha = st.canvas._get_layer_rgba(layer)[:, :, 3:4]
+    return compute_canvas_qa(
+        canvas_rgb=clean_rgb,
+        ref_rgb=st.canvas._ref_rgb,
+        selection_mask=st.canvas.selection_mask,
+        paint_alpha=paint_alpha,
+        style=st.canvas.style,
+    )
+
+
 @app.post("/sessions/{sid}/inspect")
 def inspect_canvas(sid: str, req: InspectReq) -> dict[str, Any]:
     st = _get_session(sid)
     st.inspect_seq += 1
     out_path = Path(req.out_path).resolve() if req.out_path else (st.out_dir / "inspect.png")
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    clean_img = st.canvas.render(include_guides=False, grayscale=False, grid=False)
+    qa_metrics = _compute_session_qa(st, np.array(clean_img))
     if req.compare_ref or req.overlay_alpha > 0.0:
         img = st.canvas.render_compare_ref(
             include_guides=req.include_guides,
@@ -807,12 +1039,24 @@ def inspect_canvas(sid: str, req: InspectReq) -> dict[str, Any]:
     else:
         img = st.canvas.render(include_guides=req.include_guides, grayscale=req.grayscale, grid=req.grid)
     img.save(out_path)
+    append_qa_history(
+        st.out_dir,
+        {
+            "ts": round(time.time() - st.created_at, 3),
+            "event": "inspect",
+            "inspect_seq": st.inspect_seq,
+            "image_path": str(out_path),
+            "qa_metrics": qa_metrics,
+            "trace_len": len(st.trace),
+        },
+    )
     return {
         "session_id": sid,
         "image_path": str(out_path),
         "inspect_seq": st.inspect_seq,
         "layers": st.canvas.list_layers(),
         "frames": len(st.canvas.timeline),
+        "qa_metrics": qa_metrics,
         "critique_checklist": _CRITIQUE_CHECKLIST,
     }
 
@@ -820,24 +1064,83 @@ def inspect_canvas(sid: str, req: InspectReq) -> dict[str, Any]:
 @app.post("/sessions/{sid}/region")
 def inspect_region(sid: str, req: RegionReq) -> dict[str, Any]:
     st = _get_session(sid)
+    x0, y0, x1, y1 = req.x0, req.y0, req.x1, req.y1
+    if req.region_id is not None:
+        rmask = st.canvas._region_masks.get(req.region_id)
+        if rmask is None:
+            raise HTTPException(status_code=404, detail=f"Region mask R{req.region_id} not found. Run analyze-ref first.")
+        bbox = mask_to_norm_bbox(rmask)
+        if bbox is None:
+            raise HTTPException(status_code=400, detail=f"Region mask R{req.region_id} is empty.")
+        x0, y0, x1, y1 = bbox
+    elif None in (x0, y0, x1, y1):
+        raise HTTPException(status_code=400, detail="Provide either region_id or all of x0, y0, x1, y1.")
+
     out_path = Path(req.out_path).resolve() if req.out_path else (st.out_dir / "region.png")
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    clean_crop = st.canvas.render_region(
+        x0=x0,
+        y0=y0,
+        x1=x1,
+        y1=y1,
+        include_guides=False,
+        out_dim=req.out_dim,
+        grid=False,
+    )
+    qa_metrics = compute_canvas_qa(np.array(clean_crop), style=st.canvas.style)
     img = st.canvas.render_region(
-        x0=req.x0,
-        y0=req.y0,
-        x1=req.x1,
-        y1=req.y1,
+        x0=x0,
+        y0=y0,
+        x1=x1,
+        y1=y1,
         include_guides=req.include_guides,
         out_dim=req.out_dim,
         grid=req.grid,
     )
     img.save(out_path)
+    append_qa_history(
+        st.out_dir,
+        {
+            "ts": round(time.time() - st.created_at, 3),
+            "event": "region",
+            "region_id": req.region_id,
+            "bbox": [x0, y0, x1, y1],
+            "image_path": str(out_path),
+            "qa_metrics": qa_metrics,
+            "trace_len": len(st.trace),
+        },
+    )
     return {
         "session_id": sid,
         "image_path": str(out_path),
-        "bbox": [req.x0, req.y0, req.x1, req.y1],
+        "region_id": req.region_id,
+        "bbox": [x0, y0, x1, y1],
+        "qa_metrics": qa_metrics,
         "critique_checklist": _CRITIQUE_CHECKLIST,
     }
+
+
+@app.post("/sessions/{sid}/qa-log")
+def log_qa_feedback(sid: str, req: QALogReq) -> dict[str, Any]:
+    st = _get_session(sid)
+    st.qa_log_count += 1
+    log_path = append_qa_history(
+        st.out_dir,
+        {
+            "ts": round(time.time() - st.created_at, 3),
+            "event": "critic_feedback",
+            "inspect_seq": st.inspect_seq,
+            "verdict": req.verdict,
+            "issue": req.issue,
+            "repair": req.repair,
+            "score": req.score,
+            "region_id": req.region_id,
+            "bbox": req.bbox,
+            "stage": req.stage,
+            "trace_len": len(st.trace),
+        },
+    )
+    return {"session_id": sid, "logged": True, "log_path": str(log_path)}
 
 
 @app.post("/sessions/{sid}/finish")
@@ -880,6 +1183,25 @@ def finish_painting(sid: str, req: FinishReq) -> dict[str, Any]:
 
     ora_info = st.canvas.export_ora(st.out_dir / "project.ora", layers_dir=st.out_dir / "layers")
 
+    qa_metrics = _compute_session_qa(st, np.array(final_img.convert("RGB")))
+    qa_warnings: list[str] = []
+    if st.inspect_seq == 0:
+        qa_warnings.append("skipped_inspect: 结束导出前未调用 inspect 审稿")
+    if st.qa_log_count == 0:
+        qa_warnings.append("skipped_qa_log: 结束导出前未记录 qa-log 审稿结论")
+    append_qa_history(
+        st.out_dir,
+        {
+            "ts": round(time.time() - st.created_at, 3),
+            "event": "finish",
+            "inspect_seq": st.inspect_seq,
+            "qa_log_count": st.qa_log_count,
+            "qa_metrics": qa_metrics,
+            "qa_warnings": qa_warnings,
+            "trace_len": len(st.trace),
+        },
+    )
+
     if req.close_session:
         st.canvas.close()
         _SESSIONS.pop(sid, None)
@@ -893,6 +1215,8 @@ def finish_painting(sid: str, req: FinishReq) -> dict[str, Any]:
         "timelapse_mp4": str(mp4_path),
         "trace_json": str(trace_path),
         "frames": len(st.canvas.timeline) if sid in _SESSIONS else "closed",
+        "qa_metrics": qa_metrics,
+        "qa_warnings": qa_warnings,
     }
 
 

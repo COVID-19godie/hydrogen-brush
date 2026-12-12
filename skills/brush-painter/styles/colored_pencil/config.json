@@ -1,0 +1,52 @@
+{
+  "name": "colored_pencil",
+  "label": "彩铅叠色 (Colored Pencil)",
+  "paper": {
+    "bg_color": [250, 247, 241],
+    "paper_style": "watercolor",
+    "grain": 0.45
+  },
+  "base_layers": [
+    {"name": "warm_underlayer", "mix_mode": "normal", "opacity": 0.9, "clip": false},
+    {"name": "mid_hatching", "mix_mode": "normal", "opacity": 1.0, "clip": false},
+    {"name": "deep_shadow", "mix_mode": "multiply", "opacity": 0.75, "clip": false},
+    {"name": "burnish_highlight", "mix_mode": "normal", "opacity": 0.95, "clip": false}
+  ],
+  "lighting": {
+    "pipeline": "pencil_tonal",
+    "model": "depth_anything_v2_vits",
+    "shadow_layer": "deep_shadow",
+    "shadow_mix": "multiply",
+    "highlight_layer": "burnish_highlight",
+    "highlight_mix": "screen",
+    "glow_layer": "burnish_highlight",
+    "glow_mix": "screen"
+  },
+  "brushes": {
+    "allowed": ["pencil", "charcoal", "smudge_paint", "eraser"],
+    "fallback": "pencil",
+    "limits": {
+      "pencil": {"min_px": 1.5, "max_px": 4.5},
+      "charcoal": {"max_px": 6.0}
+    }
+  },
+  "palette": {
+    "paper_ivory": [250, 247, 241],
+    "warm_cream": [244, 226, 188],
+    "apricot_peach": [236, 166, 128],
+    "coral_red": [212, 84, 78],
+    "burnt_sienna": [158, 78, 56],
+    "sage_green": [118, 152, 102],
+    "deep_olive": [66, 94, 58],
+    "cerulean_sky": [96, 158, 204],
+    "violet_shadow": [92, 74, 124],
+    "dark_sepia": [62, 46, 42]
+  },
+  "qa_profile": {
+    "min_dynamic_range": 60.0,
+    "min_luma_std": 18.0,
+    "min_dark_ratio": 0.015,
+    "max_light_ratio": 0.85,
+    "max_oversat_ratio": 0.14
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "name": "chinese_ink",
+  "label": "国风墨韵 (Chinese Ink Wash)",
+  "paper": {
+    "bg_color": [244, 238, 224],
+    "paper_style": "watercolor",
+    "grain": 0.38
+  },
+  "base_layers": [
+    {"name": "far_wash", "mix_mode": "normal", "opacity": 0.85, "clip": false},
+    {"name": "mid_ink", "mix_mode": "normal", "opacity": 1.0, "clip": false},
+    {"name": "focal_ink", "mix_mode": "normal", "opacity": 1.0, "clip": false},
+    {"name": "accents_seal", "mix_mode": "normal", "opacity": 0.95, "clip": false}
+  ],
+  "lighting": {
+    "pipeline": "ink_atmosphere",
+    "model": "depth_anything_v2_vits",
+    "shadow_layer": "far_wash",
+    "shadow_mix": "multiply",
+    "highlight_layer": "accents_seal",
+    "highlight_mix": "soft_light",
+    "glow_layer": "accents_seal",
+    "glow_mix": "screen"
+  },
+  "brushes": {
+    "allowed": ["calligraphy", "smudge_paint", "dry_brush", "pencil", "eraser"],
+    "fallback": "calligraphy",
+    "limits": {
+      "calligraphy": {"min_px": 2.0, "max_px": 24.0},
+      "dry_brush": {"max_px": 3.5},
+      "pencil": {"max_px": 2.0}
+    },
+    "engine_tuning": {
+      "dabs_per_basic_radius": {
+        "brushes": ["calligraphy", "smudge_paint", "textured_ink", "pointy_ink"],
+        "min": 5.5
+      },
+      "hardness": {
+        "brushes": ["smudge_paint", "textured_ink"],
+        "max": 0.32
+      }
+    }
+  },
+  "palette": {
+    "jiao_mo_charred": [20, 22, 23],
+    "nong_mo_thick": [48, 50, 52],
+    "zhong_mo_medium": [82, 84, 86],
+    "dan_mo_light": [145, 145, 142],
+    "qing_mo_pale": [195, 194, 188],
+    "hua_qing_indigo": [52, 82, 118],
+    "zhe_shi_ochre": [156, 94, 58],
+    "zhu_sha_cinnabar": [198, 62, 38]
+  },
+  "qa_profile": {
+    "min_dynamic_range": 85.0,
+    "min_luma_std": 22.0,
+    "min_dark_ratio": 0.015,
+    "max_light_ratio": 0.92,
+    "max_oversat_ratio": 0.04,
+    "max_sat_mean": 48.0
+  }
+}
