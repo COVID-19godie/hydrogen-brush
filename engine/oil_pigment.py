@@ -3,13 +3,27 @@ import numpy as np
 
 
 def absorption(rgb):
-    # Keep white exact and avoid division by zero at black.
-    r = np.maximum(rgb.astype(np.float32) / 255., 1e-5)
+    # Map black to a finite reflectance floor so traces cannot blacken a load.
+    r = 0.02 + 0.98 * rgb.astype(np.float32) / 255.
     return (1-r)**2 / (2*r)
 
 
 def reflectance(ks):
-    return 255 / (1 + ks + np.sqrt(ks*ks + 2*ks))
+    r = 1 / (1 + ks + np.sqrt(ks*ks + 2*ks))
+    return np.clip((r - .02) * (255 / .98), 0., 255.)
+
+
+def wet_contact(src, dst, height, moisture, added, pickup):
+    """Tint fresh paint at the contact point without moving the dry substrate."""
+    fraction = pickup * moisture * (dst[:, 3]/255.) * height / (height + added + .1)
+    wet = fraction > 0
+    if not wet.any():
+        return src
+    result = src.copy()
+    fresh = absorption(src[wet])
+    under = absorption(dst[wet, :3])
+    result[wet] = reflectance(fresh + (under-fresh)*fraction[wet, None])
+    return result
 
 
 def sample_film(rgba, height, moisture, contact):

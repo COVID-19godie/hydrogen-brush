@@ -24,7 +24,7 @@ def choose(kind, *, bright=False, wet=False, textured=False, groove=False):
     return Choice('glazing','保留底层结构，薄调颜色')
 
 
-def verdict(local_gain, global_gain, minimum=.005, *, edge_gain=0., texture_gain=0.):
+def verdict(local_gain, global_gain, minimum=.005, *, edge_gain=0., texture_gain=0., direction_gain=0.):
     if global_gain <= 0:
         return False,'全图误差未下降'
     if local_gain < minimum:
@@ -33,4 +33,16 @@ def verdict(local_gain, global_gain, minimum=.005, *, edge_gain=0., texture_gain
         return False,'全图边缘 F1 下降'
     if texture_gain < 0:
         return False,'区域纹理误差上升'
-    return True,'颜色改善且边缘和纹理未退化'
+    if direction_gain < 0:
+        return False,'区域笔触方向误差上升'
+    return True,'颜色改善且边缘、纹理与方向未退化'
+
+
+# Preferences affect ranking only. All quality gates remain mandatory.
+GOALS = {'balanced': (1, 100, 1, 10), 'contours': (1, 250, 1, 10),
+         'texture': (1, 100, 3, 30)}
+
+
+def rank(goal, local, edge, texture, direction):
+    c, e, t, d = GOALS[goal]
+    return c*local + t*texture + e*edge + d*direction

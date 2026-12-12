@@ -11,7 +11,6 @@ from PIL import Image
 from engine.oil_planner import plan
 from engine.techniques.quality import features, measure
 from engine.mypaint_canvas import MyPaintCanvas
-from engine.hybrid_painter import paint_layered_oil_underpainting, paint_pt_region
 
 # Brush diameter (at 900px), target blurred channel MAE, maximum rounds.
 STAGES = [(62, 16, 6), (32, 12, 6), (16, 10, 6), (8, 8, 6), (4, 7, 7), (2, 6, 8)]
@@ -72,6 +71,7 @@ def propose(target, error, size, rng):
 
 
 def main():
+    from engine.hybrid_painter import paint_layered_oil_underpainting, paint_pt_region
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('image', type=Path)
     ap.add_argument('out', type=Path)

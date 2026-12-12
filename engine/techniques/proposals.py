@@ -8,7 +8,7 @@ from engine.oil_planner import plan
 from .decision import choose
 
 
-def groups(ref, current, labels, items, wet, budget):
+def groups(ref, current, labels, items, wet, budget, region=None):
     """Freeze candidate paths before painting so brush choices can be compared."""
     residual = cv2.absdiff(ref,current).mean(axis=2)
     gray = cv2.cvtColor(ref,cv2.COLOR_RGB2GRAY).astype(np.float32)
@@ -19,6 +19,8 @@ def groups(ref, current, labels, items, wet, budget):
     for i,item in enumerate(items):
         if remaining<=0:
             break
+        if region and item['name'] != region:
+            continue
         mask = labels==i
         if not mask.any() or residual[mask].mean()<2:
             continue

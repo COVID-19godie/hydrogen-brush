@@ -88,7 +88,7 @@ def deposit(rgba, fields, fabric, brush, st, color, size, opacity, seed, selecti
     tint = np.empty_like(old[:,:,:3],dtype=np.float32) if pickup else None
     paint = np.asarray(color,dtype=np.float32)
     if pickup:
-        from .oil_pigment import absorption, reflectance, sample_film
+        from .oil_pigment import absorption, reflectance, sample_film, wet_contact
         fresh = absorption(paint)
         mix = fresh.copy()
     rng = np.random.default_rng(seed)
@@ -166,11 +166,13 @@ def deposit(rgba, fields, fabric, brush, st, color, size, opacity, seed, selecti
     dst = old[active].astype(np.float32)
     retained = dst[:,3]/255*(1-alpha)
     out_a = alpha+retained
-    src = tint[active] if pickup else paint
+    added = amount*strength
+    src = paint
+    if pickup:
+        src = wet_contact(tint[active], dst, height[active], moisture[active], added, pickup)
     dst[:,:3] = (src*alpha[:,None]+dst[:,:3]*retained[:,None])/out_a[:,None]
     dst[:,3] = out_a*255
     old[active] = np.clip(np.rint(dst),0,255).astype(np.uint8)
-    added = amount*strength
     moisture[active] = (moisture[active]*height[active]+wet*added)/(height[active]+added)
     height[active] += added
     return True

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hydrogen · Woman with a Parasol</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1190px;padding:0 5vw;background:#f6f4ed;color:#183633;font:16px/1.55 system-ui}header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:20px 0;border-bottom:1px solid #b5c5bb}header strong,small{letter-spacing:.14em;font-size:12px;font-weight:700}main{display:grid;grid-template-columns:1fr 1.16fr;align-items:center;gap:6%;padding:38px 0}h1{font:normal clamp(42px,5vw,76px)/1.04 Georgia;margin:16px 0}h2{font:normal 30px Georgia;margin:8px 0}a,small{color:#126454}button{cursor:pointer;border:1px solid #8ca79f;background:transparent;color:inherit;border-radius:30px;padding:10px 16px;font:inherit}button:hover,button[aria-pressed=true]{background:#165649;color:white}#steps{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0}#steps button{padding:6px 12px;font-size:14px}article{border-top:1px solid #b5c5bb;padding-top:20px;min-height:172px}figure{margin:0}#art{position:relative;aspect-ratio:724/900;background:#baac93;--x:47%}img,#slider{position:absolute;width:100%;height:100%;inset:0}#left{clip-path:inset(0 calc(100% - var(--x)) 0 0)}#slider{cursor:ew-resize;opacity:0;margin:0}#art:focus-within{outline:3px solid teal}#line{position:absolute;top:0;bottom:0;left:var(--x);border-left:2px solid white;pointer-events:none}#line:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);background:white;border-radius:50%;padding:6px 11px;font-size:22px}figcaption{margin-top:8px;font-size:14px}dialog{width:min(95vw,960px);background:#f6f4ed;border:none}dialog::backdrop{background:#102928dc}video{width:100%;margin-top:12px}footer{font-size:13px;border-top:1px solid #b5c5bb;border-bottom:0}p{margin:12px 0 20px}@media(max-width:760px){main{display:flex;flex-direction:column;gap:18px;padding:24px 0}section,figure{width:100%}article{min-height:0}header{padding:14px 0}#steps{margin:14px 0}}
+</style>
+<header><strong>HYDROGEN &nbsp; / &nbsp; STUDIO 01</strong><a href="https://github.com/COVID-19godie/hydrogen-brush/tree/main-hydrogen">Source code ↗</a></header>
+<main><section><small>OIL STUDY &nbsp; · &nbsp; AFTER CLAUDE MONET</small>
+<h1>Woman with<br>a Parasol</h1>
+<p>Choose a saved painting stage. Drag across the canvas to compare Hydrogen’s brushwork with Monet’s painting.</p>
+<div id="steps" aria-label="Painting stages"></div>
+<article aria-live="polite"><small id="number"></small><h2 id="title"></h2><p id="note"></p></article>
+<div class="row"><button id="play">▶ &nbsp; Watch 18s replay</button><a id="full" href="final.png">Full image ↗</a></div>
+</section>
+<figure><div id="art"><img id="right" src="final.png" alt="Hydrogen oil study"><img id="left" src="monet.jpg" alt="Monet’s painting"><div id="line"></div><input type="range" id="slider" value="47" aria-label="Percentage of Monet visible"></div>
+<figcaption class="row"><span>← Monet, 1875</span><span>Hydrogen · zmg →</span></figcaption></figure></main>
+<footer><a href="https://www.nga.gov/artworks/61379-woman-parasol-madame-monet-and-her-son">Reference · National Gallery of Art, Washington</a><span>Saved local renders · No live inference</span></footer>
+<dialog id="film"><div class="row"><strong>Painting stages</strong><button id="close">Close</button></div><video src="study.mp4" controls playsinline preload="none" aria-label="Silent replay of eight saved stages and a reconstructed ground"></video></dialog>
+<script>
+const el=id=>document.getElementById(id);
+const stages=[
+['pass_70','Block-in','Broad strokes place the sky, canopy and two figures on a warm ground.'],
+['pass_34','Color masses','Compare the cool dress with the darker greens of the hillside.'],
+['pass_17','Silhouette','Watch the scalloped edge of the parasol emerge against the sky.'],
+['pass_9','Light','Look for the change in value between the face and the bright sky.'],
+['pass_5','Folds','Narrower marks follow the folds of the windblown skirt.'],
+['pass_3','Highlights','A thicker brush picks out small accents on cloth and grass.'],
+['review','Local review','The engine revisits individual regions, including the two faces.'],
+['final','Final review','On the parasol, a glaze alone failed the quality check. Adding thick highlights made the pair outperform a single pass.']];
+function select(i){
+ const [file,title,note]=stages[i];
+ el('right').src=el('full').href=file+'.png';
+ el('title').textContent=title;el('note').textContent=note;
+ el('number').textContent='STAGE 0'+(i+1)+' / 08';
+ Array.from(el('steps').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+}
+stages.forEach((s,i)=>{const b=document.createElement('button');b.textContent=i+1;b.setAttribute('aria-label',s[1]);b.onclick=()=>select(i);el('steps').append(b)});
+select(7);
+el('slider').oninput=e=>el('art').style.setProperty('--x',e.target.value+'%');
+const video=document.querySelector('video');
+el('play').onclick=()=>{el('film').showModal();video.play()};
+el('close').onclick=()=>el('film').close();
+el('film').onclose=()=>video.pause();
+</script></html>

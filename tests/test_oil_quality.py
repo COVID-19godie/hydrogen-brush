@@ -45,3 +45,36 @@ def test_retry_skips_contours_and_sufficient_texture():
     paths = [dict(points=[[x, .5, 1.]]) for x in (.2, .5, .8)]
     image = np.zeros((60, 60, 3), np.uint8)
     assert detail_paths((edges, texture), image, paths) == [paths[1]]
+
+
+def test_wet_contact_and_black_trace():
+    from engine.oil_pigment import wet_contact
+    white = np.full((3, 3), 255, np.float32)
+    black = np.zeros((3, 4), np.float32)
+    black[:, 3] = 255
+    result = wet_contact(white, black, np.array([1., .01, 1.]),
+                         np.array([0., 1., 1.]), np.ones(3)*.1, .42)
+    np.testing.assert_array_equal(result[0], white[0])
+    assert np.all(result[0] > result[1]) and np.all(result[1] > result[2])
+    assert np.all(reflectance(absorption(black[:, :3])*.001) > 180)
+
+
+def test_direction_ignores_polarity_and_detects_cross_hatching():
+    from engine.techniques.direction import orientation, mismatch
+    ref = np.zeros((72, 72, 3), np.uint8)
+    ref[:, ::4] = 255
+    target = orientation(ref)
+    assert mismatch(target, orientation(255-ref)).max() < 1e-6
+    assert mismatch(target, orientation(ref.transpose(1, 0, 2))).mean() > .9
+    assert not verdict(.2, .01, direction_gain=-.001)[0]
+
+
+def test_retry_accepts_only_joint_improvement():
+    from engine.techniques.quality import promising_centers
+    ref = np.zeros((48, 48, 3), np.uint8)
+    ref[:, ::4] = 255
+    blank = np.zeros_like(ref)
+    gain = np.ones(ref.shape[:2])
+    assert promising_centers(features(ref), blank, ref, gain).any()
+    assert not promising_centers(features(ref), blank, ref, -gain).any()
+    assert not promising_centers(features(ref), ref, blank, gain).any()
