@@ -12,25 +12,21 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from engine.mypaint_canvas import BRUSH_PRESETS, MyPaintCanvas
-from engine.oil_engine import PRESETS as OIL_PRESETS
+from training.synthetic.render_sample import render
 
 
 def sample(seed: int, size: int) -> tuple[Image.Image, Image.Image, dict]:
     rng = random.Random(seed)
     bg = tuple(rng.randrange(32, 225) for _ in range(3))
-    canvas = MyPaintCanvas(width=size, height=size, bg_color=bg, grain=0.0, style="realistic_oil")
-    before = canvas.render(include_guides=False).convert("RGB")
+    before = Image.new("RGB", (size,size), bg)
     # Broad legal ranges, one continuous trajectory, deterministic seed.
     x, y = rng.uniform(.15, .85), rng.uniform(.15, .85)
     dx, dy = rng.uniform(-.18, .18), rng.uniform(-.18, .18)
     points = [[x, y, .65, 0.0], [max(.03,min(.97,x+dx)),max(.03,min(.97,y+dy)),.8,.12]]
     color = [rng.randrange(20, 236) for _ in range(3)]
-    brush = "oil_bristle"
+    brush = "oil_flat"
     action = {"layer":"midground","stage":"training","brush_type":brush,"strokes":[{"points":points,"color":color,"size_px":rng.uniform(3, max(4,size*.18)),"opacity":rng.uniform(.45,.95),"paint_load":rng.uniform(.55,1.0)}],"capture_every":0}
-    canvas.draw_brush_strokes(**action)
-    after = canvas.render(include_guides=False).convert("RGB")
-    canvas.close()
+    after = render(seed,size,list(bg),action["strokes"][0])
     return before, after, action
 
 
