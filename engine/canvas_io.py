@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ from PIL import Image, ImageDraw
 
 from engine.canvas_board import TimelineFrame
 from engine.oil_engine import light
-from engine.canvas_geometry import _blend_layer
+from engine.canvas_geometry import _blend_layer, _clamp01
 
 class CanvasIOMixin:
     def _overlay_coord_grid(
@@ -163,7 +164,7 @@ class CanvasIOMixin:
         x1: float,
         y1: float,
         include_guides: bool = False,
-        out_dim: int = 768,
+        out_dim: int = 0,
         grid: bool = False,
     ) -> Image.Image:
         full = self.render(include_guides=include_guides, grid=False)
@@ -177,8 +178,11 @@ class CanvasIOMixin:
         if ey <= sy + 8:
             ey = min(self.height, sy + 16)
         crop = full.crop((sx, sy, ex, ey))
-        scale = out_dim / max(crop.size)
-        resized = crop.resize((max(1, int(crop.width * scale)), max(1, int(crop.height * scale))), Image.Resampling.LANCZOS)
+        if out_dim and out_dim > 0:
+            scale = out_dim / max(crop.size)
+            resized = crop.resize((max(1, int(crop.width * scale)), max(1, int(crop.height * scale))), Image.Resampling.LANCZOS)
+        else:
+            resized = crop
         return self._overlay_coord_grid(resized, cx0, cy0, cx1, cy1) if grid else resized
 
     def capture_frame(self, stage: str, layer: str, note: str) -> None:

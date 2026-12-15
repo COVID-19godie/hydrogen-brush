@@ -15,6 +15,8 @@ DEFAULT_QA_PROFILE: dict[str, float] = {
     "min_dark_ratio": 0.03,
     "max_light_ratio": 0.75,
     "max_oversat_ratio": 0.12,
+    "min_detail_score_copy": 58.0,
+    "min_detail_score_original": 50.0,
 }
 
 _CACHE: dict[str, dict[str, Any]] | None = None

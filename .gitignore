@@ -26,3 +26,15 @@ video_build/
 /reference.png
 /step10.png
 !demo/study.mp4
+
+# Local coordination credentials and logs
+/.agent-bridge/
+
+# Local project memory may contain private infrastructure details
+/PROJECT_MEMORY.local.md
+
+# Frontend dependencies, compiled macOS helpers, and large fetched reference images
+studio_web/web/node_modules/
+studio_web/macos_app/touchid_auth
+references/open_oil/*.jpg
+/s01_underpaint.png

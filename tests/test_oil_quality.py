@@ -78,3 +78,55 @@ def test_retry_accepts_only_joint_improvement():
     assert promising_centers(features(ref), blank, ref, gain).any()
     assert not promising_centers(features(ref), blank, ref, -gain).any()
     assert not promising_centers(features(ref), ref, blank, gain).any()
+
+
+def test_multiscale_outputs_raw_dimensions_and_catches_degradations():
+    import pytest
+    from engine.techniques.quality import SCORING_VERSION, multiscale
+
+    ref = np.zeros((64, 64, 3), np.uint8)
+    ref[:, ::4] = 220
+    mask = np.zeros((64, 64), bool)
+    mask[16:48, 16:48] = True
+
+    good_strokes = [
+        {"points": [[0.2, 0.2, 0.7], [0.5, 0.2, 0.9], [0.8, 0.2, 0.7]], "size_px": 4.0, "opacity": 0.8},
+    ]
+    stamp_strokes = [
+        {"points": [[0.5, 0.5, 0.8], [0.505, 0.5, 0.8]], "size_px": 4.0, "opacity": 0.8},
+    ]
+
+    exact = multiscale(ref, ref, mask=mask, strokes=good_strokes, cost={"elapsed_ms": 12.5, "tokens": 100})
+    assert exact["version"] == SCORING_VERSION
+    assert set(exact["global"]["scales"]) == {"1.0", "0.5", "0.25"}
+    assert exact["global"]["rgb_mae"] == 0.0
+    assert exact["local"]["has_mask"] is True
+    assert exact["local"]["area_ratio"] == 0.25
+    assert exact["stroke"]["stamp_ratio"] == 0.0
+    assert exact["stroke"]["mean_length_px"] > 30.0
+    assert exact["cost"]["elapsed_ms"] == 12.5 and exact["cost"]["tokens"] == 100
+
+    # Counterexample 1: blur degrades edge_f1, texture_mae, and multiscale rgb_mae
+    blurred = multiscale(ref, cv2.GaussianBlur(ref, (0, 0), 3.0), mask=mask)
+    assert blurred["global"]["edge_f1"] < exact["global"]["edge_f1"]
+    assert blurred["global"]["texture_mae"] > exact["global"]["texture_mae"]
+    assert blurred["global"]["scales"]["1.0"] > exact["global"]["scales"]["1.0"]
+
+    # Counterexample 2: localized error stands out in local metrics more than global
+    local_bad = ref.copy()
+    local_bad[20:44, 20:44] = 40
+    loc = multiscale(ref, local_bad, mask=mask)
+    assert loc["local"]["rgb_mae"] > loc["global"]["rgb_mae"] * 2.0
+
+    # Counterexample 3: cross-direction degrades direction_error
+    crossed = multiscale(ref, ref.transpose(1, 0, 2), mask=mask)
+    assert crossed["global"]["direction_error"] > 0.9
+
+    # Counterexample 4: stamp-dot strokes are flagged by stamp_ratio
+    stamped = multiscale(ref, ref, mask=mask, strokes=stamp_strokes)
+    assert stamped["stroke"]["stamp_ratio"] == 1.0
+
+    with pytest.raises(ValueError):
+        multiscale(ref, ref[:32])
+    with pytest.raises(ValueError):
+        multiscale(ref, ref, mask=mask[:32])

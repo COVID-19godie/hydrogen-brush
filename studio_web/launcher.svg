@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>氢画室 · 管理台</title>
+<defs>
+ <linearGradient id="sky" x2=".8" y2="1">
+  <stop stop-color="#7a96ff"/><stop offset=".55" stop-color="#4153dc"/><stop offset="1" stop-color="#23247b"/>
+ </linearGradient>
+ <linearGradient id="paper" x2=".2" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#dfe7ff"/></linearGradient>
+ <linearGradient id="ink" x2=".8" y2=".4"><stop stop-color="#38c9ec"/><stop offset="1" stop-color="#78ffe1"/></linearGradient>
+ <linearGradient id="wood" x2="1" y2="1"><stop stop-color="#fff7be"/><stop offset=".6" stop-color="#ffbb59"/><stop offset="1" stop-color="#fb7331"/></linearGradient>
+ <filter id="shadow" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="19" stdDeviation="17" flood-color="#0e1350" flood-opacity=".32"/></filter>
+</defs>
+<rect x="82" y="82" width="860" height="860" rx="201" fill="url(#sky)" filter="url(#shadow)"/>
+<rect x="85" y="85" width="854" height="854" rx="198" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="6"/>
+<g filter="url(#shadow)">
+ <path d="M219 246H401V301H361V467H580V301H540V246H722V301H684V723H722V778H540V723H580V549H361V723H401V778H219V723H257V301H219Z" fill="url(#paper)"/>
+ <path d="M181 679Q320 462 555 453L577 518Q343 550 181 679" fill="url(#ink)"/>
+ <g transform="translate(585 464) rotate(40)">
+  <path d="M-53 -75 Q-35 -387 0 -399 Q35 -387 53 -75Z" fill="url(#wood)"/>
+  <path d="M-53 -75H53L48 11H-48Z" fill="url(#paper)"/>
+  <path d="M-49 -9H49" stroke="#afb7db" stroke-width="9"/>
+  <path d="M-47 11H47Q79 105 -45 157Q-21 117 -52 76Q-66 42 -47 11" fill="#18235e"/>
+  <path d="M-53 73Q-18 84 1 68Q20 54 50 60Q46 121 -45 157Q-21 117 -53 73" fill="url(#ink)"/>
+ </g>
+</g>
+</svg>

@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from engine.canvas_geometry import _clamp01
+from engine.mps_accel import impasto_mps, should_use_mps, watercolor_bleed_mps
 
 class EffectsMixin:
     def fill_shape(
@@ -427,24 +428,34 @@ class EffectsMixin:
         self._push_undo()
 
         rgba = self._get_layer_rgba(self.layers[idx]).copy()
-        rgb = rgba[:, :, :3].astype(np.float32) / 255.0
-        alpha = rgba[:, :, 3].astype(np.float32) / 255.0
-        lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
-        height_map = cv2.GaussianBlur(alpha * (0.35 + 0.65 * lum), (9, 9), sigmaX=2.2)
+        if should_use_mps(rgba.shape[0], rgba.shape[1], min_pixels=500_000):
+            try:
+                rgba = impasto_mps(rgba, light_angle_deg=light_angle_deg, strength=strength)
+            except Exception:
+                rgba = None
+        else:
+            rgba = None
 
-        gx = cv2.Sobel(height_map, cv2.CV_32F, 1, 0, ksize=5)
-        gy = cv2.Sobel(height_map, cv2.CV_32F, 0, 1, ksize=5)
-        rad = math.radians(light_angle_deg)
-        lx, ly, lz = math.cos(rad), math.sin(rad), 0.75
-        nz = np.ones_like(gx) * 0.55
-        norm = np.sqrt(gx * gx + gy * gy + nz * nz) + 1e-6
-        ndotl = (-gx / norm) * lx + (-gy / norm) * ly + (nz / norm) * lz
-        # Asymmetric warm highlight + very gentle shadow so it looks like oil paint, not black bevel
-        hi = np.clip(ndotl - 0.58, 0.0, 0.42)[..., None] * (strength * 1.15) * alpha[..., None]
-        sh = np.clip(0.45 - ndotl, 0.0, 0.45)[..., None] * (strength * 0.30) * alpha[..., None]
+        if rgba is None:
+            rgba = self._get_layer_rgba(self.layers[idx]).copy()
+            rgb = rgba[:, :, :3].astype(np.float32) / 255.0
+            alpha = rgba[:, :, 3].astype(np.float32) / 255.0
+            lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+            height_map = cv2.GaussianBlur(alpha * (0.35 + 0.65 * lum), (9, 9), sigmaX=2.2)
 
-        out_rgb = np.clip(rgb + hi * np.array([1.0, 0.96, 0.88], dtype=np.float32) - sh, 0.0, 1.0)
-        rgba[:, :, :3] = (out_rgb * 255.0).astype(np.uint8)
+            gx = cv2.Sobel(height_map, cv2.CV_32F, 1, 0, ksize=5)
+            gy = cv2.Sobel(height_map, cv2.CV_32F, 0, 1, ksize=5)
+            rad = math.radians(light_angle_deg)
+            lx, ly, lz = math.cos(rad), math.sin(rad), 0.75
+            nz = np.ones_like(gx) * 0.55
+            norm = np.sqrt(gx * gx + gy * gy + nz * nz) + 1e-6
+            ndotl = (-gx / norm) * lx + (-gy / norm) * ly + (nz / norm) * lz
+            # Asymmetric warm highlight + very gentle shadow so it looks like oil paint, not black bevel
+            hi = np.clip(ndotl - 0.58, 0.0, 0.42)[..., None] * (strength * 1.15) * alpha[..., None]
+            sh = np.clip(0.45 - ndotl, 0.0, 0.45)[..., None] * (strength * 0.30) * alpha[..., None]
+
+            out_rgb = np.clip(rgb + hi * np.array([1.0, 0.96, 0.88], dtype=np.float32) - sh, 0.0, 1.0)
+            rgba[:, :, :3] = (out_rgb * 255.0).astype(np.uint8)
         self._np_to_layer(self.layers[idx].ptr, rgba)
         self._mark_dirty(idx)
         self.capture_frame(stage, layer, note or f"厚涂凹凸立体高光 ({layer})")
@@ -464,25 +475,42 @@ class EffectsMixin:
         self._push_undo()
 
         rgba = self._get_layer_rgba(self.layers[idx]).copy()
-        rgb = rgba[:, :, :3].astype(np.float32) / 255.0
-        alpha = rgba[:, :, 3].astype(np.float32) / 255.0
-
         # Low-frequency organic bloom field so wet edges aren't geometrically uniform
         rng = np.random.default_rng(77)
         low_noise = cv2.resize(rng.uniform(0.65, 1.35, (max(8, self.height // 24), max(8, self.width // 24))).astype(np.float32), (self.width, self.height), interpolation=cv2.INTER_CUBIC)
-        k = max(3, int(round(bleed_px * 2.0)) | 1)
-        soft_a = cv2.GaussianBlur(alpha, (k, k), sigmaX=bleed_px)
-        soft_rgb = cv2.GaussianBlur(rgb * alpha[..., None], (k, k), sigmaX=bleed_px) / np.maximum(soft_a[..., None], 1e-5)
 
-        edge = np.clip((alpha - soft_a) * 2.4 * low_noise, 0.0, 1.0)[..., None]
-        # Granulation inside wet wash
-        gran = (low_noise - 1.0)[..., None] * 0.08 * soft_a[..., None]
-        dark_rgb = np.clip(soft_rgb * (1.0 - edge * edge_darken) + gran, 0.0, 1.0)
-        if self._grain_map is not None:
-            dark_rgb = np.clip(dark_rgb + self._grain_map * (0.045 * soft_a[..., None]), 0.0, 1.0)
+        mps_out = None
+        if should_use_mps(rgba.shape[0], rgba.shape[1], min_pixels=500_000):
+            try:
+                mps_out = watercolor_bleed_mps(
+                    rgba,
+                    low_noise,
+                    edge_darken=edge_darken,
+                    bleed_px=bleed_px,
+                    grain_map=self._grain_map,
+                )
+            except Exception:
+                mps_out = None
 
-        rgba[:, :, :3] = np.clip(dark_rgb * 255.0, 0, 255).astype(np.uint8)
-        rgba[:, :, 3] = np.clip(soft_a * np.clip(0.88 + 0.14 * low_noise, 0.0, 1.05) * 255.0, 0, 255).astype(np.uint8)
+        if mps_out is not None:
+            rgba = mps_out
+        else:
+            rgb = rgba[:, :, :3].astype(np.float32) / 255.0
+            alpha = rgba[:, :, 3].astype(np.float32) / 255.0
+
+            k = max(3, int(round(bleed_px * 2.0)) | 1)
+            soft_a = cv2.GaussianBlur(alpha, (k, k), sigmaX=bleed_px)
+            soft_rgb = cv2.GaussianBlur(rgb * alpha[..., None], (k, k), sigmaX=bleed_px) / np.maximum(soft_a[..., None], 1e-5)
+
+            edge = np.clip((alpha - soft_a) * 2.4 * low_noise, 0.0, 1.0)[..., None]
+            # Granulation inside wet wash
+            gran = (low_noise - 1.0)[..., None] * 0.08 * soft_a[..., None]
+            dark_rgb = np.clip(soft_rgb * (1.0 - edge * edge_darken) + gran, 0.0, 1.0)
+            if self._grain_map is not None:
+                dark_rgb = np.clip(dark_rgb + self._grain_map * (0.045 * soft_a[..., None]), 0.0, 1.0)
+
+            rgba[:, :, :3] = np.clip(dark_rgb * 255.0, 0, 255).astype(np.uint8)
+            rgba[:, :, 3] = np.clip(soft_a * np.clip(0.88 + 0.14 * low_noise, 0.0, 1.05) * 255.0, 0, 255).astype(np.uint8)
         self._np_to_layer(self.layers[idx].ptr, rgba)
         self._mark_dirty(idx)
         self.capture_frame(stage, layer, note or f"水彩湿边积色 ({layer})")

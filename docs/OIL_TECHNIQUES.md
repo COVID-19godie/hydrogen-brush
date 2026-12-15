@@ -70,7 +70,7 @@ c.technique('clouds','scumbling',strokes)
 ```
 
 - 默认 balanced 均衡。contours 优先保轮廓，texture 优先保纹理和方向。仅调整合格方案间的排序，所有验收底线不变。
-- 读取最后一行 JSON。keep 表示有改善，可使用 output 工程。stop 表示没有合格批次，保留原稿，不重复运行相同条件。
+- 读取最后一行 JSON。keep 表示有推荐批次，目检后决定是否使用 output 工程。review 表示没有推荐批次，保留原稿并复审。两种结果都返回 review_required=true，由画师判断作品完成度。历史零模型基准仍用 stop 标记本轮无推荐。
 - 无需阅读逐笔数据。只有排查原因时才打开 report.json。
 
 ## 多步试画
@@ -78,3 +78,31 @@ c.technique('clouds','scumbling',strokes)
 保留单步竞争和局部重试。每批再用最多 128 条专属中心线（没有时用原路径）试一套预设工序。薄罩后可接羽化、干擦、碎色或厚涂；湿底后可接湿画或湿画再刮画。所有工序在同层连续执行，使用同组路径。中间评分只记录，最终画面相对起始底画通过验收且胜过最佳单步才会采用。某一步未落笔就撤回整组，异常也会恢复画布。历史见 sequences，未完成的工序见 incomplete。
 
 加 --single-only 可关闭组合，--control 和 --shared-only 也会关闭组合。--rules-only 不试平头笔单步对照，湿底仍可使用平头笔。组合增加试画成本，预算限制起始候选数量。当前工序是固定组合，未进行任意多步搜索。
+
+## 逐项技法规格、禁用条件与停笔回退
+
+### 1. 七种油画技法逐项说明
+
+| 技法 | 底层笔刷 | 必需输入与前置条件 | 预期效果 | 禁用 / 无效情况 |
+|---|---|---|---|---|
+| `scumbling`（干擦） | `oil_dry` | `points`（≥2 点）、`color`、`size_px`、`opacity`；建议已有干底图层 | 浅色低载量轻擦粗糙表面，露出亚麻布纹与底层色 | 湿底厚层上易混浊；大面积平涂遮盖底色时禁用 |
+| `glazing`（罩染） | `oil_flat` | `points`（≥2 点）、`color`、`size_px`、`opacity`；需干底图层 | 透明薄罩微调色调，保留底层结构与肌理 | 湿底易被搅浑；色差过大时禁止单次厚罩覆盖 |
+| `impasto`（厚涂） | `oil_impasto` | `points`（≥2 点）、`color`、`size_px`、`opacity`；亮部脊线区域 | 高载量堆出带刷束脊线的厚涂高光，受光产生凹凸明暗 | 禁止用于大面积铺底或平缓暗部；勿在极细轮廓线上厚堆 |
+| `broken_color`（碎色） | `oil_flat` | `points`（≥2 点）、`color`、`size_px`、`opacity`；草地/树叶/反光区 | 将一条中心线拆为冷暖短笔，保留笔触间隙与底色呼吸感 | 需平滑渐变或锐利硬边轮廓时禁用 |
+| `feathering`（羽化） | `oil_flat` | `points`（≥2 点）、`color`、`size_px`、`opacity`；人物/明暗交界线 | 沿轮廓轻扫且两端收锋，柔和过渡边缘 | 禁止在五官关键边界或高对比硬边上反复涂抹 |
+| `sgraffito`（刮画） | `oil_knife` | `points`（≥2 点）、`size_px`、`opacity`；**同层必须已有未干颜料** | 仅推开同层湿颜料形成刻线，不添加新颜色 | **空层、已干燥图层禁用（无任何效果）**；跨图层无效 |
+| `wet_on_wet`（湿画） | `oil_flat` | `points`（≥2 点）、`color`、`size_px`、`opacity`；**同层建议已有湿颜料** | 叠色时携带少量同层底色（Kubelka-Munk 近似），连接平缓过渡 | 空层或全干层退化为普通铺色；高频锐利细节区禁用 |
+
+### 2. 停笔条件与失败回退机制
+
+1. **自动推荐条件（`engine/techniques/decision.py:verdict`）**：
+   - `global_gain > 0`（全图 RGB MAE 必须下降）
+   - `local_gain >= 0.005`（局部 RGB 改善量达到阈值）
+   - `edge_gain >= 0`（全图边缘 F1 不得下降）
+   - `texture_gain >= 0`（区域纹理误差不得上升）
+   - `direction_gain >= 0`（区域笔触方向误差不得上升）
+   - 任一项不满足时不自动推荐。画室 trial-region 仍在副本上展示有实际落笔的最高分备选，并返回 review_reason。keep 是推荐意见。pending 为真时须明确 accept 或 rollback，原画布发生变化须重新预览。无落笔时 recommendation 为 no_candidate。
+2. **单轮重试上限与复审**：
+   - ≥30 条路径批次全落选时，最多对非空真子集重试 1 次（`retry_input` 记录重试数）；重试后继续遍历本轮剩余候选。禁止在相同输入与参数下无限重试，结束试画后可改用其他笔路、区域或技法。
+3. **多步组合原子回退（`engine/techniques/sequences.py:evaluate` / `restore`）**：
+   - 组合试画（最多 128 条中心线）中，只要任一步未落笔（`drawn == 0`）或抛出异常，立即通过 `restore(canvas)` 撤销本轮全部 `_undo_stack` 并恢复 `cached_rgba`，确保源工程零污染。

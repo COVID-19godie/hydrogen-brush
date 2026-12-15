@@ -6,6 +6,7 @@ import numpy as np
 
 from engine.oil_dynamics import TuftSprings, displace
 from engine.canvas_geometry import _densify_polyline, _sample_quad_bezier, _build_canvas_grain
+from engine.mps_accel import oil_light_mps, should_use_mps
 
 # nominal thickness, tuft relief, contact threshold, fore-aft radius
 PRESETS = {
@@ -24,6 +25,11 @@ def linen(h, w):
 
 def light(height, fabric, angle=-45., strength=.32):
     """Zero response for a level surface. Fabric relief fades under thick paint."""
+    if should_use_mps(height.shape[0], height.shape[1], min_pixels=4_000_000):
+        try:
+            return oil_light_mps(height, fabric, angle=angle, strength=strength)
+        except Exception:
+            pass
     surface = height + .32*(fabric-.5)*np.exp(-height*2)
     smooth = cv2.GaussianBlur(surface, (5,5), .78)
     x,y = (cv2.Sobel(smooth, cv2.CV_32F, i, 1-i, scale=.125) for i in (1,0))

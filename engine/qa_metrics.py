@@ -11,10 +11,11 @@ import cv2
 import numpy as np
 
 
+from engine.detail_scorer import compute_detail_score
 from engine.style_loader import get_qa_profile, get_style_config
 
 
-QA_GROUPS = ("tone", "color", "structure", "containment")
+QA_GROUPS = ("tone", "color", "structure", "detail", "containment")
 # warning code (text before ':') -> group. Unknown codes fall into "tone".
 _WARNING_GROUP = {
     "low_contrast_flat": "tone",
@@ -23,6 +24,7 @@ _WARNING_GROUP = {
     "high_saturation_for_ink": "color",
     "hue_drift_from_ref": "color",
     "low_ref_alignment": "structure",
+    "low_detail_density": "detail",
     "selection_bleed": "containment",
 }
 
@@ -80,6 +82,7 @@ def group_qa(metrics: dict[str, Any], warnings: list[str]) -> dict[str, dict[str
         "tone": ["luma_p05", "luma_p50", "luma_p95", "dynamic_range", "luma_std", "value_ratios"],
         "color": ["sat_mean", "sat_p90", "oversaturated_ratio", "ref_hue_similarity", "palette_hue_adherence"],
         "structure": ["edge_energy", "ref_edge_alignment"],
+        "detail": ["detail_score", "min_detail_score", "detail_scorer", "detail_metrics", "under_detailed_regions"],
         "containment": ["outside_selection_ratio"],
     }
     groups: dict[str, dict[str, Any]] = {
@@ -207,7 +210,24 @@ def compute_canvas_qa(
                 warnings.append("selection_bleed: 存在选区外溢笔触")
                 score -= min(15.0, outside * 60.0)
 
-    metrics["qa_score"] = round(max(0.0, min(100.0, score)), 1)
+    detail_res = compute_detail_score(rgb, ref_rgb=ref_rgb, paint_alpha=paint_alpha)
+    detail_score = float(detail_res["detail_score"])
+    min_detail_key = "min_detail_score_copy" if ref_rgb is not None else "min_detail_score_original"
+    min_detail_score = float(profile.get(min_detail_key, 58.0 if ref_rgb is not None else 50.0))
+    metrics["detail_score"] = detail_score
+    metrics["min_detail_score"] = round(min_detail_score, 1)
+    metrics["detail_scorer"] = detail_res["detail_scorer"]
+    metrics["detail_metrics"] = detail_res["detail_metrics"]
+    metrics["under_detailed_regions"] = detail_res["under_detailed_regions"]
+    if detail_score < min_detail_score:
+        warnings.append(
+            f"low_detail_density: 画面局部细节与边缘丰富度不足 (detail_score={detail_score:.1f} < {min_detail_score:.1f})，建议对欠细化区域继续刻画"
+        )
+
+    # Blend tone/structure/color score with detail_score so coarse block-ins cannot score 90+
+    base_qa = max(0.0, min(100.0, score))
+    blended_qa = 0.65 * base_qa + 0.35 * detail_score
+    metrics["qa_score"] = round(max(0.0, min(100.0, blended_qa)), 1)
     metrics["warnings"] = warnings
     metrics["qa_groups"] = group_qa(metrics, warnings)
     return metrics

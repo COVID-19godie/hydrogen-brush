@@ -1,0 +1,7 @@
+#!/bin/zsh
+set -eu
+base="${0:A:h}"
+common=$(git -C "$base" rev-parse --path-format=absolute --git-common-dir)
+python="$base/.venv/bin/python"
+[[ -x "$python" ]] || python="${common:h}/.venv/bin/python"
+exec "$python" "$base/studio_web/task_cli.py" "$@"

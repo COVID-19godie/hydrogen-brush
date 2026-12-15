@@ -1,0 +1,152 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>氢画室 · 工作台</title>
+<link rel="stylesheet" href="/gallery.css"><link rel="stylesheet" href="/rd.css"><body>
+<aside><div class="logo"><i>H</i>氢画室</div><nav id="side"></nav><div id="space"></div></aside>
+<main><header><div id="crumb"></div><button id="refresh" title="刷新">↻ 刷新</button><button id="phone" class="blue" hidden>手机连接</button></header>
+<div id="error" hidden></div>
+<div id="home">
+<div class="heading"><h1 id="title"></h1><small id="count"></small><input type="search" id="query" placeholder="搜索作品、模型"></div>
+<div id="management" hidden>
+<div class="filters">
+<select id="byModel" aria-label="模型"></select>
+<select id="byState" aria-label="状态"><option value="">全部状态</option><option>可整理</option><option>绘制中</option><option>会话开启</option><option>已完成</option><option>未完成</option><option hidden>已归档</option><option>测试记录</option><option>受保护</option><option hidden>回收站</option></select>
+<select id="bySize" aria-label="大小"><option value="">全部大小</option><option value="s">小于 10 MiB</option><option value="m">10 至 100 MiB</option><option value="l">100 MiB 以上</option></select>
+<select id="byTime" aria-label="最近写入"><option value="">全部时间</option><option value="1">最近 24 小时</option><option value="7">最近 7 天</option><option value="30">最近 30 天</option><option value="90">最近 90 天</option></select>
+<select id="sort"><option>最近修改</option><option>按名称</option><option>按大小</option></select>
+<div class="switch"><button id="tiles" class="on" title="网格">▦</button><button id="rows" title="列表">☰</button></div></div>
+<div id="bulk"></div><small id="health"></small></div></div>
+<section id="status" hidden></section>
+<div id="prefs" hidden><h1>设置</h1><div class="tools"><button id="models">模型管理</button><button id="storage">存储管理</button><button id="pairSettings">手机配对</button></div></div>
+<div id="content"></div>
+<div id="studio" hidden>
+<div class="tools"><strong>过程快照</strong><small id="sequence"></small><button id="follow" class="push"></button></div>
+<div id="stage"></div>
+<div class="tools"><div id="modes"></div><select id="refs"></select><label>＋ 本机参考图<input id="pick" type="file" accept="image/png,image/jpeg,image/webp" hidden></label></div>
+<div class="tools"><button id="prev">‹ 上一张</button><button id="play" class="blue">播放</button><button id="next">下一张 ›</button><input id="frame" type="range" min="0" step="1"></div>
+<div id="stamp"></div>
+</div>
+
+
+<div id="grid" class="grid"></div><footer id="info"></footer></main>
+<dialog id="modal"><button style="float:right" onclick="modal.close()">✕ 关闭</button><div id="detail"></div></dialog>
+<script>
+const $=id=>document.getElementById(id), el=(tag,txt='',cls='')=>Object.assign(document.createElement(tag),{textContent:txt,className:cls})
+function btn(txt,click,cls){return Object.assign(el('button',txt,cls),{onclick:click})}
+if(location.hash){document.cookie='studio='+encodeURIComponent(location.hash.slice(1))+'; Path=/; SameSite=Strict';history.replaceState(null,'','/')}
+
+let files=[],work='',cat='',visibleFiles=[]
+const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(1)+' MiB'
+const url=(f,m)=>'/file?path='+encodeURIComponent(f.p)+'&mode='+m+'&t='+f.t
+const inWork=f=>f.p.startsWith(work)
+let frames=[],selected='',following=true,playing=0,mode='画布',reference='',customRef=null
+function pause(){
+ clearInterval(playing)
+ playing=0
+ $('play').textContent='播放'
+}
+function resetPlayer(){
+ pause()
+ following=true
+ selected=''
+ mode='画布'
+ reference=''
+ customRef=null
+}
+function choose(i){
+ following=false
+ selected=frames[i].p
+ showFrame()
+}
+function showFrame(){
+ if(!frames.length)return
+ const i=following?frames.length-1:Math.max(0,frames.findIndex(f=>f.p===selected))
+ const f=frames[i]
+ selected=f.p
+ $('frame').value=i
+ $('prev').disabled=i===0
+ $('next').disabled=i===frames.length-1
+ $('follow').className=following?'live':''
+ $('follow').textContent=following?'● 跟随最新':'回到最新'
+ $('stamp').textContent=(i+1)+' / '+frames.length+'　'+f.name.split('/').pop()+' · '+new Date(f.t*1000).toLocaleTimeString('zh-CN')
+ const ref=reference==='local'?customRef:files.find(x=>x.p===reference)
+ if(!ref)mode='画布'
+ $('modes').replaceChildren(...['画布','参考图','并排对照'].map(m=>Object.assign(btn(m,()=>{mode=m;showFrame()},m===mode?'on':''),{disabled:m!=='画布'&&!ref})))
+ const stage=$('stage'),sources=mode==='画布'?[f]:mode==='参考图'?[ref]:[ref,f]
+ const signature=JSON.stringify(sources.map(x=>x.local?x.id:url(x,'view')))
+ if(stage.dataset.sig!==signature||stage.querySelector('.failed')){
+  stage.dataset.sig=signature
+  stage.replaceChildren(...sources.map(x=>{
+   const img=Object.assign(el('img'),{alt:x.name,src:x.local||url(x,'view')})
+   img.onerror=()=>{img.className='failed';img.alt='画面暂不可用'}
+   img.onclick=()=>{if(!x.local)preview(x)}
+   return img
+  }))
+ }
+ for(const box of $('grid').children)box.classList.toggle('current',box.title===selected)
+}
+
+function setupPanel(items){
+ const label=art.order
+ frames=items.slice()
+ if(!frames.length){pause();return}
+ $('studio').hidden=false
+ $('sequence').textContent=label+' · 每 3 秒检查已保存画面'
+ $('frame').max=frames.length-1
+ $('play').disabled=frames.length<2
+ const refs=files.filter(f=>f.kind==='参考图')
+ if(!reference&&refs.length)reference=refs[0].p
+ $('refs').replaceChildren(new Option('选择参考图',''),...refs.map(f=>new Option(f.name,f.p)),...customRef?[new Option(customRef.name,'local')]:[])
+ $('refs').value=reference
+ showFrame()
+}
+$('refs').onchange=e=>{reference=e.target.value;mode=reference?'并排对照':'画布';showFrame()}
+$('pick').onchange=async e=>{
+ const f=e.target.files[0]
+ if(!f)return
+ const reader=new FileReader(),owner=work
+ reader.onload=()=>{if(work!==owner)return;customRef={id:Date.now(),local:reader.result,name:f.name};reference='local';mode='并排对照';draw()}
+ reader.readAsDataURL(f)
+ e.target.value=''
+}
+$('frame').oninput=e=>{pause();choose(+e.target.value)}
+$('prev').onclick=()=>{pause();choose(+$('frame').value-1)}
+$('next').onclick=()=>{pause();choose(+$('frame').value+1)}
+$('follow').onclick=()=>{pause();following=true;showFrame()}
+$('play').onclick=()=>{
+ if(playing){pause();return}
+ if(+$('frame').value===frames.length-1)choose(0)
+ following=false
+ $('play').textContent='暂停'
+ playing=setInterval(()=>{
+  const i=+$('frame').value
+  if(i>=frames.length-1){pause();return}
+  choose(i+1)
+ },1200)
+}
+
+const modal=$('modal'),detail=$('detail')
+modal.onclose=()=>detail.replaceChildren()
+function conversation(a){
+ detail.replaceChildren(el('h3',a.name+' · '+a.state),el('small',a.thread?'本项目最近会话 · '+a.thread.slice(-10):'暂时无法读取本项目会话'))
+ for(const text of a.messages)detail.append(el('pre',text))
+ if(a.thread){
+ const area=Object.assign(el('textarea'),{maxLength:4000,placeholder:'输入回复草稿，尚未发送',rows:4})
+ area.style.cssText='width:100%;font:inherit;padding:10px;margin:12px 0'
+ const note=el('small','仅同步到工作台，重启服务后清空。请在 Mac 打开此会话复制。')
+ fetch('/draft?thread='+encodeURIComponent(a.thread)).then(r=>r.json()).then(v=>{if(!area.value)area.value=v})
+ detail.append(area,btn('同步草稿',async()=>{
+ const r=await fetch('/draft',{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'1'},body:JSON.stringify({thread:a.thread,text:area.value})})
+ note.textContent=r.ok?'已同步到工作台，未发送给 AI':'同步失败，请检查当前会话'
+ },'blue'),btn('复制',async()=>{area.select();try{await navigator.clipboard.writeText(area.value)}catch{document.execCommand('copy')}}),note)
+ }
+ modal.showModal()
+}
+async function agents(){
+ const res=await fetch('/agents')
+ if(!res.ok)throw Error()
+ $('status').replaceChildren(...(await res.json()).map(a=>{
+ const card=el('article'),s=Math.max(0,Math.floor(Date.now()/1000-a.last*1)),time=!a.last?'未知':s<60?'刚刚':s<3600?Math.floor(s/60)+' 分钟前':s<86400?Math.floor(s/3600)+' 小时前':Math.floor(s/86400)+' 天前'
+ card.append(el('b',a.name),el('span',a.up?'● '+a.state:'未检测到',a.up?'live':'off'),el('small',(a.thread?'项目会话 ':'全局记录 ')+time),btn(a.thread?'查看消息':'状态说明',()=>conversation(a)));return card}))
+}
+
+</script><script src="/library.js"></script><script src="/rd.js"></script><script src="/gallery.js"></script></body></html>

@@ -1,0 +1,163 @@
+{
+  "schema": "test_001_v1",
+  "budget": 180,
+  "max_dim": 384,
+  "llm_requests_total": 0,
+  "worst_case": {
+    "slug": "fountain",
+    "rel_gain": 0.3964,
+    "after_mae": 21.3133
+  },
+  "results": [
+    {
+      "slug": "fountain",
+      "reference": "references/open_oil/203931672_sorolla_museum_reflections_in_a_fountain.jpg",
+      "out_dir": "sessions/gemini/test001_fountain",
+      "size": [
+        384,
+        222
+      ],
+      "llm_requests": 0,
+      "total_drawn": 180,
+      "before_mae": 35.3079,
+      "after_mae": 21.3133,
+      "delta_mae": 13.9946,
+      "rel_gain": 0.3964,
+      "elapsed_sec": 1.0254,
+      "wall_sec": 1.0266,
+      "peak_rss_mib": 251.98,
+      "passes": [
+        {
+          "pass": 0,
+          "layer": "01 ground",
+          "brush": "oil_flat",
+          "size": 18,
+          "planned": 45,
+          "drawn": 45,
+          "kept": true,
+          "rgb_mae": 25.3389
+        },
+        {
+          "pass": 1,
+          "layer": "02 form",
+          "brush": "oil_flat",
+          "size": 9,
+          "planned": 63,
+          "drawn": 63,
+          "kept": true,
+          "rgb_mae": 22.4921
+        },
+        {
+          "pass": 2,
+          "layer": "03 detail",
+          "brush": "oil_impasto",
+          "size": 5,
+          "planned": 72,
+          "drawn": 72,
+          "kept": true,
+          "rgb_mae": 21.3133
+        }
+      ]
+    },
+    {
+      "slug": "fisherwomen",
+      "reference": "references/open_oil/203924543_sorolla_museum_fisherwomen_on_the_beach_.jpg",
+      "out_dir": "sessions/gemini/test001_fisherwomen",
+      "size": [
+        384,
+        298
+      ],
+      "llm_requests": 0,
+      "total_drawn": 180,
+      "before_mae": 40.3677,
+      "after_mae": 22.9136,
+      "delta_mae": 17.4541,
+      "rel_gain": 0.4324,
+      "elapsed_sec": 0.4179,
+      "wall_sec": 0.4201,
+      "peak_rss_mib": 271.67,
+      "passes": [
+        {
+          "pass": 0,
+          "layer": "01 ground",
+          "brush": "oil_flat",
+          "size": 18,
+          "planned": 45,
+          "drawn": 45,
+          "kept": true,
+          "rgb_mae": 28.0174
+        },
+        {
+          "pass": 1,
+          "layer": "02 form",
+          "brush": "oil_flat",
+          "size": 9,
+          "planned": 63,
+          "drawn": 63,
+          "kept": true,
+          "rgb_mae": 24.5034
+        },
+        {
+          "pass": 2,
+          "layer": "03 detail",
+          "brush": "oil_impasto",
+          "size": 5,
+          "planned": 72,
+          "drawn": 72,
+          "kept": true,
+          "rgb_mae": 22.9136
+        }
+      ]
+    },
+    {
+      "slug": "raquel",
+      "reference": "references/open_oil/202128558_sorolla_museum_portrait_of_raquel_meller.jpg",
+      "out_dir": "sessions/gemini/test001_raquel",
+      "size": [
+        285,
+        384
+      ],
+      "llm_requests": 0,
+      "total_drawn": 180,
+      "before_mae": 28.6356,
+      "after_mae": 15.5504,
+      "delta_mae": 13.0852,
+      "rel_gain": 0.457,
+      "elapsed_sec": 0.4181,
+      "wall_sec": 0.4194,
+      "peak_rss_mib": 272.09,
+      "passes": [
+        {
+          "pass": 0,
+          "layer": "01 ground",
+          "brush": "oil_flat",
+          "size": 18,
+          "planned": 45,
+          "drawn": 45,
+          "kept": true,
+          "rgb_mae": 19.3234
+        },
+        {
+          "pass": 1,
+          "layer": "02 form",
+          "brush": "oil_flat",
+          "size": 9,
+          "planned": 63,
+          "drawn": 63,
+          "kept": true,
+          "rgb_mae": 16.5724
+        },
+        {
+          "pass": 2,
+          "layer": "03 detail",
+          "brush": "oil_impasto",
+          "size": 5,
+          "planned": 72,
+          "drawn": 72,
+          "kept": true,
+          "rgb_mae": 15.5504
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "blind_id": 1,
+    "slug": "raquel",
+    "reference": "references/open_oil/202128558_sorolla_museum_portrait_of_raquel_meller.jpg",
+    "after_mae": 15.5504,
+    "rel_gain": 0.457
+  },
+  {
+    "blind_id": 2,
+    "slug": "fisherwomen",
+    "reference": "references/open_oil/203924543_sorolla_museum_fisherwomen_on_the_beach_.jpg",
+    "after_mae": 22.9136,
+    "rel_gain": 0.4324
+  },
+  {
+    "blind_id": 3,
+    "slug": "fountain",
+    "reference": "references/open_oil/203931672_sorolla_museum_reflections_in_a_fountain.jpg",
+    "after_mae": 21.3133,
+    "rel_gain": 0.3964
+  }
+]
