@@ -9,5 +9,5 @@
 - **发布隔离**：只读发布版仅作调用，不修改发布版源码或历史作品。
 - **无损视觉**：`checkpoint.png` 与 `region --out-dim 0` 均默认原尺寸无损 PNG，不降采样压缩。
 - **连续笔触**：大形与轮廓使用 `stroke` / `wash` 连续路径，`dabs` 仅用于局部点状肌理。
-- **按需扩展**：`analyze-ref`、`plan-strokes`、`trial-region`、`qa-log` 均为可选工具，不强制使用。油画技法参数见 [docs/OIL_TECHNIQUES.md](docs/OIL_TECHNIQUES.md)。
+- **按需扩展**：`analyze-ref`、`plan-strokes`、`trial-region`、`qa-log` 以及三维解剖画室 `anatomy` / `pose` 均为可选工具，不强制使用。油画技法参数见 [docs/OIL_TECHNIQUES.md](docs/OIL_TECHNIQUES.md)，三维解剖与姿态库用法见 [docs/ANATOMY_STUDIO.md](docs/ANATOMY_STUDIO.md)。
 - **Git 与任务交接**：改动在独立分支 `git commit` 后交接；任务管理见 [docs/TASK_MANAGEMENT.md](docs/TASK_MANAGEMENT.md)，工作流见 [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)。工具调用由 `engine/agent_log.py` 自动记录到 `logs/<ai>/`。

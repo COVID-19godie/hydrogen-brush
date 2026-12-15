@@ -172,6 +172,8 @@ def _cmd_render(args: argparse.Namespace) -> None:
         pose,
         camera,
         passes=passes,
+        layer=args.layer,
+        use_3layer_assets=not args.procedural_only,
         backend=args.backend,
     )
     manifest["session"] = sname
@@ -302,7 +304,9 @@ def build_anatomy_parser() -> argparse.ArgumentParser:
     p_ren = anat_sub.add_parser("render", help="Render multi-pass 3D structural references via headless Blender")
     p_ren.add_argument("--ai", required=True, help="AI name")
     p_ren.add_argument("--session", default=None, help="Session name")
+    p_ren.add_argument("--layer", default="all", choices=["all", "skin", "muscle", "skeleton", "xray"], help="Anatomical layer preset")
     p_ren.add_argument("--passes", default="all", help=f"Comma-separated passes or 'all' ({','.join(ALL_PASSES)})")
+    p_ren.add_argument("--procedural-only", action="store_true", help="Use lightweight procedural mannequin instead of 3-layer Z-Anatomy GLB")
     p_ren.add_argument("--backend", default="local", choices=["local", "win", "macmini"])
     p_ren.set_defaults(func=_cmd_render)
 

@@ -50,6 +50,19 @@ uv run python -m examples.oil_techniques input.png sessions/reviewed sessions/ne
 
 Choose balanced, contours or texture. Read the last JSON line for keep or stop. Use --single-only for a single-pass comparison. The full report records intermediate decisions and the winning workflow. See [region preparation](docs/OIL_STRUCTURE.md) and [technique controls](docs/OIL_TECHNIQUES.md) for the optional vision workflow. Segmentation needs extra vision dependencies and external model weights.
 
+## Anatomy Studio (3D Mannequin, Skull & Landmarks)
+
+For figure and portrait painting, Hydrogen includes an optional **Anatomy Studio** (`anatomy/` + `brush_cli.py anatomy|pose`) powered by headless **Blender**, **Open-Anatomy-3D / Z-Anatomy** (CC BY 4.0 three-layer skin/muscle/skeleton meshes), and **MediaPipe** (478 face / 33 pose / 21×2 hand landmarks):
+
+```sh
+uv sync --extra anatomy
+uv run python brush_cli.py pose search --category portrait
+uv run python brush_cli.py pose load gentleman_seated_book --ai gemini --session my-study --apply-camera-hint
+uv run python brush_cli.py anatomy render --ai gemini --session my-study --layer all
+```
+
+It outputs lossless `clay.png`, `muscle.png`, `skeleton_3d.png`, `xray.png`, `depth_16bit.png`, `normal_16bit.png`, `object_id.png`, and 2D-projected `landmarks.json` (syncable to session construction guides via `anatomy sync-guides`). See [Anatomy Studio Guide](docs/ANATOMY_STUDIO.md).
+
 ## VLM Commander Benchmark & 4B / 9B Replays
 
 Beyond oil painting, Hydrogen includes a closed-loop **SceneIR** benchmark evaluating how well 4B and 9B models allocate limited byte budgets (~165 KB gzip) across spatial regions:

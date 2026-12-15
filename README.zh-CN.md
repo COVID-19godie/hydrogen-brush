@@ -42,6 +42,11 @@ Hydrogen 是一个可编程绘画引擎。AI 可以用画笔铺色、塑形、�
 5. **2D 结构梯度光效与分材质渲染（详见 [LIGHTING.md](file:///Users/zmg/Documents/brush/docs/LIGHTING.md)）**
    - 内置 `skin` / `hair` / `matte` / `metal` / `translucent` 五种材质预设与可微调参数，支持 `color_dodge` / `add` / `soft_light` 混合模式与 Bloom 泛光，光影自动分离写入独立 `.ora` 图层。
 
+6. **三维解剖虚拟画室（`Anatomy Studio`，详见 [ANATOMY_STUDIO.md](docs/ANATOMY_STUDIO.md)）**
+   - **三层真实医学解剖体（Z-Anatomy / Open-Anatomy-3D，CC BY 4.0）**：支持 `skin`（体表石膏像）、`muscle`（41 组艺用肌肉 Écorché）、`skeleton`（28 组医学骨骼与完整头骨）与 `xray`（半透明皮肤透视头骨与骨骼）四视图渲染。
+   - **无损多通道与分类 3D 姿态库**：内置 24 个分类 3D 姿态（`portrait` / `seated` / `standing` / `gesture` / `action`），经 Blender 无头渲染输出 16-bit 深度 (`depth_16bit.png`)、法线 (`normal_16bit.png`)、部位遮罩 (`object_id.png`) 与 3D 投影关键点 (`landmarks.json`)。
+   - **MediaPipe 关键点检测**：支持 Face(478) / Pose(33) / Hand(21×2) 检测，并通过 `anatomy sync-guides` 一键同步为画布辅助线（不污染成图）。
+
 ---
 
 ## 🚀 快速开始
@@ -53,6 +58,7 @@ Hydrogen 是一个可编程绘画引擎。AI 可以用画笔铺色、塑形、�
 uv sync
 
 # 可选能力（按需）
+uv sync --extra anatomy  # Anatomy Studio：MediaPipe 关键点检测（配合本地 Blender 使用 3D 解剖画室）
 uv sync --extra vision   # SAM2 / FastSAM AI 分区补全、Paint Transformer（torch、onnxruntime）
 uv sync --extra gemini   # 仅 legacy/ 旧脚本需要
 uv sync --extra video    # 仅 legacy/klecks 需要（Playwright）
@@ -83,6 +89,12 @@ uv run python brush_cli.py init resumed_session --from-ora path/to/project.ora
 
 # 5. 导出最终成图、.ora 分层工程与延时摄影
 uv run python brush_cli.py render my_session
+
+# 6. Anatomy Studio：检索 3D 姿态、渲染三层解剖底稿并同步辅助线（详见 docs/ANATOMY_STUDIO.md）
+uv run python brush_cli.py pose search "持书"
+uv run python brush_cli.py pose load gentleman_seated_book --ai gemini --session my_session --apply-camera-hint
+uv run python brush_cli.py anatomy render --ai gemini --session my_session --layer all
+uv run python brush_cli.py anatomy sync-guides --ai gemini --session my_session --source render
 ```
 
 ---

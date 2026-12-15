@@ -7,13 +7,33 @@ from typing import Any, Iterable
 
 from PIL import Image, ImageDraw
 
+from anatomy.adapters.anatomy_assets import ensure_character_anatomy_glb, ensure_open_anatomy_asset
 from anatomy.adapters.blender_runner import run_blender_script
 from anatomy.adapters.makehuman_mpfb import character_to_proportions
 from anatomy.schemas import CameraSpec, CharacterSpec, PoseSpec
 
 RENDER_SCRIPT = Path(__file__).resolve().parent.parent / "assets" / "anatomy" / "blender_scripts" / "render_studio.py"
 
-ALL_PASSES: tuple[str, ...] = ("clay", "skeleton", "construction", "silhouette", "depth", "normal", "object_id")
+ALL_PASSES: tuple[str, ...] = (
+    "clay",
+    "muscle",
+    "skeleton_3d",
+    "xray",
+    "skeleton",
+    "construction",
+    "silhouette",
+    "depth",
+    "normal",
+    "object_id",
+)
+
+LAYER_TO_PASSES: dict[str, tuple[str, ...]] = {
+    "all": ALL_PASSES,
+    "skin": ("clay", "construction", "silhouette", "depth", "normal", "object_id"),
+    "muscle": ("muscle", "construction", "silhouette", "depth", "normal", "object_id"),
+    "skeleton": ("skeleton_3d", "skeleton", "construction", "silhouette", "depth", "normal", "object_id"),
+    "xray": ("xray", "construction", "silhouette", "depth", "normal", "object_id"),
+}
 
 SKELETON_EDGES: tuple[tuple[str, str], ...] = (
     ("pelvis", "spine_lower"),
@@ -139,18 +159,28 @@ def render_studio_passes(
     camera: CameraSpec,
     *,
     passes: Iterable[str] = ALL_PASSES,
+    layer: str = "all",
+    use_3layer_assets: bool = True,
     backend: str = "local",
     timeout: float = 180.0,
 ) -> dict[str, Any]:
     """Render requested 3D studio passes into out_dir and return output manifest."""
     req_passes = [p.strip().lower() for p in passes if p.strip()]
     if "all" in req_passes:
-        req_passes = list(ALL_PASSES)
+        req_passes = list(LAYER_TO_PASSES.get(layer.lower(), ALL_PASSES))
 
-    blender_passes = [p for p in req_passes if p in ("clay", "silhouette", "depth", "normal", "object_id")]
+    blender_passes = [
+        p for p in req_passes if p in ("clay", "muscle", "skeleton_3d", "xray", "silhouette", "depth", "normal", "object_id")
+    ]
     # Ensure clay exists if skeleton or construction is requested for clean visual context
     if ("skeleton" in req_passes or "construction" in req_passes) and "clay" not in blender_passes:
         blender_passes.append("clay")
+
+    glb_path: str | None = None
+    catalog_path: str | None = None
+    if use_3layer_assets:
+        glb_path = str(ensure_character_anatomy_glb(character.sex))
+        catalog_path = str(ensure_open_anatomy_asset("catalog"))
 
     props = character_to_proportions(character)
     cfg = {
@@ -159,6 +189,9 @@ def render_studio_passes(
         "proportions": props,
         "pose": pose.to_dict(),
         "camera": camera.to_dict(),
+        "sex": character.sex,
+        "glb_path": glb_path,
+        "catalog_path": catalog_path,
     }
 
     res = run_blender_script(RENDER_SCRIPT, args=cfg, backend=backend, timeout=timeout)

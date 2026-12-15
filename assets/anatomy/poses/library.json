@@ -1,29 +1,25 @@
 {
-  "version": "1.0",
+  "version": "2.0",
+  "categories": {
+    "portrait": "肖像头肩 / Portraits & Busts",
+    "seated": "坐姿 / Seated Poses",
+    "standing": "站姿 / Standing Poses",
+    "gesture": "手部与局部透视 / Hands & Foreshortening",
+    "action": "动态与构图 / Dynamic & Action"
+  },
   "poses": [
     {
       "pose_id": "neutral_standing",
       "title": "标准解剖站姿 / Neutral Standing",
       "category": "standing",
-      "tags": ["standing", "neutral", "full_body", "站姿", "正面", "全身"],
+      "tags": ["standing", "neutral", "full_body", "anatomy", "站姿", "正面", "全身", "标准"],
       "description": "Balanced anatomical standing pose with relaxed arms.",
       "camera_hint": {"focal_mm": 50.0, "distance_m": 2.6, "target_z_m": 0.95},
       "pose": {
         "pose_id": "neutral_standing",
-        "head_yaw": 0.0,
-        "head_pitch": 0.0,
-        "head_roll": 0.0,
-        "torso_yaw": 0.0,
-        "torso_pitch": 0.0,
-        "torso_roll": 0.0,
-        "left_shoulder_pitch": 0.0,
-        "right_shoulder_pitch": 0.0,
-        "joints": {
-          "upper_arm_L": [0, 0, -12],
-          "upper_arm_R": [0, 0, 12],
-          "forearm_L": [-8, 0, 0],
-          "forearm_R": [-8, 0, 0]
-        }
+        "head_yaw": 0.0, "head_pitch": 0.0, "head_roll": 0.0,
+        "torso_yaw": 0.0, "torso_pitch": 0.0, "torso_roll": 0.0,
+        "joints": {"upper_arm_L": [0, 0, -10], "upper_arm_R": [0, 0, 10], "forearm_L": [-8, 0, 0], "forearm_R": [-8, 0, 0]}
       }
     },
     {
@@ -32,48 +28,82 @@
       "category": "portrait",
       "tags": ["portrait", "bust", "front", "classical", "肖像", "正面", "胸像"],
       "description": "Composed front-facing portrait bust with subtle neck poise.",
-      "camera_hint": {"focal_mm": 85.0, "distance_m": 1.35, "target_z_m": 1.48},
+      "camera_hint": {"focal_mm": 85.0, "distance_m": 1.35, "target_z_m": 1.50},
       "pose": {
         "pose_id": "portrait_front_bust",
-        "head_yaw": -4.0,
-        "head_pitch": 2.0,
-        "head_roll": 1.5,
-        "torso_yaw": 5.0,
-        "torso_pitch": 0.0,
-        "torso_roll": 0.0,
-        "left_shoulder_pitch": 0.0,
-        "right_shoulder_pitch": 0.0,
-        "joints": {
-          "upper_arm_L": [5, 0, -14],
-          "upper_arm_R": [5, 0, 14],
-          "forearm_L": [-12, 0, 0],
-          "forearm_R": [-12, 0, 0]
-        }
+        "head_yaw": -4.0, "head_pitch": 2.0, "head_roll": 1.5,
+        "torso_yaw": 5.0, "torso_pitch": 0.0, "torso_roll": 0.0,
+        "joints": {"upper_arm_L": [5, 0, -12], "upper_arm_R": [5, 0, 12], "forearm_L": [-12, 0, 0], "forearm_R": [-12, 0, 0]}
       }
     },
     {
       "pose_id": "portrait_three_quarter",
       "title": "古典 3/4 侧颜肖像 / Three-Quarter Portrait",
       "category": "portrait",
-      "tags": ["portrait", "three_quarter", "3/4", "side", "肖像", "侧颜", "半侧"],
+      "tags": ["portrait", "three_quarter", "3/4", "side", "renaissance", "肖像", "侧颜", "半侧"],
       "description": "Classic Renaissance 3/4 portrait: torso turned slightly away, head turned back toward viewer.",
-      "camera_hint": {"focal_mm": 85.0, "distance_m": 1.4, "target_z_m": 1.48},
+      "camera_hint": {"focal_mm": 85.0, "distance_m": 1.4, "target_z_m": 1.50},
       "pose": {
         "pose_id": "portrait_three_quarter",
-        "head_yaw": -22.0,
-        "head_pitch": 3.0,
-        "head_roll": -2.0,
-        "torso_yaw": 18.0,
-        "torso_pitch": 2.0,
-        "torso_roll": 0.0,
-        "left_shoulder_pitch": 0.0,
-        "right_shoulder_pitch": 0.0,
-        "joints": {
-          "upper_arm_L": [8, 0, -15],
-          "upper_arm_R": [6, 0, 15],
-          "forearm_L": [-20, 0, 0],
-          "forearm_R": [-18, 0, 0]
-        }
+        "head_yaw": -22.0, "head_pitch": 3.0, "head_roll": -2.0,
+        "torso_yaw": 18.0, "torso_pitch": 2.0, "torso_roll": 0.0,
+        "joints": {"upper_arm_L": [8, 0, -12], "upper_arm_R": [6, 0, 12], "forearm_L": [-20, 0, 0], "forearm_R": [-18, 0, 0]}
+      }
+    },
+    {
+      "pose_id": "portrait_profile_left",
+      "title": "正侧面肖像 / Full Profile Portrait",
+      "category": "portrait",
+      "tags": ["portrait", "profile", "side", "silhouette", "肖像", "正侧面", "剪影"],
+      "description": "Strict 85-degree profile portrait emphasizing brow, nose bridge, and jawline silhouette.",
+      "camera_hint": {"focal_mm": 85.0, "distance_m": 1.35, "target_z_m": 1.52},
+      "pose": {
+        "pose_id": "portrait_profile_left",
+        "head_yaw": -78.0, "head_pitch": 2.0, "head_roll": 0.0,
+        "torso_yaw": -35.0, "torso_pitch": 0.0, "torso_roll": 0.0,
+        "joints": {"upper_arm_L": [5, 0, -10], "upper_arm_R": [5, 0, 10]}
+      }
+    },
+    {
+      "pose_id": "portrait_upward_heroic",
+      "title": "仰视昂首肖像 / Upward Heroic Gaze",
+      "category": "portrait",
+      "tags": ["portrait", "upward", "heroic", "chin_up", "仰视", "昂首", "肖像"],
+      "description": "Chin raised with slight 3/4 turn for dramatic lighting under brow and jawline.",
+      "camera_hint": {"focal_mm": 75.0, "distance_m": 1.45, "target_z_m": 1.50},
+      "pose": {
+        "pose_id": "portrait_upward_heroic",
+        "head_yaw": -16.0, "head_pitch": -14.0, "head_roll": 3.0,
+        "torso_yaw": 12.0, "torso_pitch": -4.0, "torso_roll": 0.0,
+        "joints": {"upper_arm_L": [6, 0, -12], "upper_arm_R": [6, 0, 12]}
+      }
+    },
+    {
+      "pose_id": "portrait_downward_pensive",
+      "title": "俯首沉思肖像 / Downward Pensive Gaze",
+      "category": "portrait",
+      "tags": ["portrait", "downward", "pensive", "quiet", "低头", "沉思", "俯视", "肖像"],
+      "description": "Gentle downward head tilt highlighting cranial dome, eyelids, and nasal plane.",
+      "camera_hint": {"focal_mm": 85.0, "distance_m": 1.38, "target_z_m": 1.48},
+      "pose": {
+        "pose_id": "portrait_downward_pensive",
+        "head_yaw": 14.0, "head_pitch": 18.0, "head_roll": -4.0,
+        "torso_yaw": -10.0, "torso_pitch": 6.0, "torso_roll": 0.0,
+        "joints": {"upper_arm_L": [8, 0, -12], "upper_arm_R": [8, 0, 12]}
+      }
+    },
+    {
+      "pose_id": "portrait_over_shoulder",
+      "title": "肩上回眸 / Over-the-Shoulder Glance",
+      "category": "portrait",
+      "tags": ["portrait", "lookback", "shoulder", "回眸", "回望", "肩颈", "肖像"],
+      "description": "Back angled away while head turns over shoulder toward the viewer.",
+      "camera_hint": {"focal_mm": 85.0, "distance_m": 1.45, "target_z_m": 1.50},
+      "pose": {
+        "pose_id": "portrait_over_shoulder",
+        "head_yaw": -46.0, "head_pitch": 3.0, "head_roll": 5.0,
+        "torso_yaw": 58.0, "torso_pitch": 4.0, "torso_roll": -2.0,
+        "joints": {"upper_arm_L": [10, 0, -14], "upper_arm_R": [-8, 0, 14]}
       }
     },
     {
@@ -85,25 +115,13 @@
       "camera_hint": {"focal_mm": 60.0, "distance_m": 1.95, "target_z_m": 1.38},
       "pose": {
         "pose_id": "gentleman_seated_book",
-        "head_yaw": -24.0,
-        "head_pitch": 2.0,
-        "head_roll": -2.5,
-        "torso_yaw": 16.0,
-        "torso_pitch": 6.0,
-        "torso_roll": 1.5,
-        "left_shoulder_pitch": -18.0,
-        "right_shoulder_pitch": -28.0,
+        "head_yaw": -24.0, "head_pitch": 2.0, "head_roll": -2.5,
+        "torso_yaw": 16.0, "torso_pitch": 6.0, "torso_roll": 1.5,
         "joints": {
-          "thigh_L": [-82, 0, -6],
-          "thigh_R": [-82, 0, 6],
-          "shin_L": [85, 0, 0],
-          "shin_R": [85, 0, 0],
-          "upper_arm_L": [-18, 12, -16],
-          "forearm_L": [-68, 0, 22],
-          "hand_L": [0, 15, 0],
-          "upper_arm_R": [-28, -14, 18],
-          "forearm_R": [-82, 0, -24],
-          "hand_R": [-12, -20, 0]
+          "thigh_L": [-82, 0, -6], "thigh_R": [-82, 0, 6],
+          "shin_L": [85, 0, 0], "shin_R": [85, 0, 0],
+          "upper_arm_L": [-18, 12, -16], "forearm_L": [-68, 0, 22], "hand_L": [0, 15, 0],
+          "upper_arm_R": [-28, -14, 18], "forearm_R": [-82, 0, -24], "hand_R": [-12, -20, 0]
         }
       }
     },
@@ -111,28 +129,37 @@
       "pose_id": "seated_leaning_desk",
       "title": "扶桌沉思坐姿 / Seated Leaning on Desk",
       "category": "seated",
-      "tags": ["seated", "desk", "leaning", "thinking", "扶桌", "坐姿", "沉思", "男性"],
-      "description": "Forward-leaning seated pose with arms resting on an implied desk surface.",
-      "camera_hint": {"focal_mm": 55.0, "distance_m": 1.7, "target_z_m": 1.25},
+      "tags": ["seated", "desk", "leaning", "thinking", "扶桌", "坐姿", "沉思"],
+      "description": "Forward-leaning seated pose with forearms resting on an implied desk surface.",
+      "camera_hint": {"focal_mm": 55.0, "distance_m": 1.85, "target_z_m": 1.32},
       "pose": {
         "pose_id": "seated_leaning_desk",
-        "head_yaw": -10.0,
-        "head_pitch": -8.0,
-        "head_roll": 3.0,
-        "torso_yaw": 8.0,
-        "torso_pitch": 18.0,
-        "torso_roll": 0.0,
-        "left_shoulder_pitch": -35.0,
-        "right_shoulder_pitch": -32.0,
+        "head_yaw": -10.0, "head_pitch": -8.0, "head_roll": 3.0,
+        "torso_yaw": 8.0, "torso_pitch": 18.0, "torso_roll": 0.0,
         "joints": {
-          "thigh_L": [-85, 0, -5],
-          "thigh_R": [-85, 0, 5],
-          "shin_L": [86, 0, 0],
-          "shin_R": [86, 0, 0],
-          "upper_arm_L": [-35, 10, -18],
-          "forearm_L": [-75, 0, 25],
-          "upper_arm_R": [-32, -10, 18],
-          "forearm_R": [-78, 0, -22]
+          "thigh_L": [-85, 0, -5], "thigh_R": [-85, 0, 5],
+          "shin_L": [86, 0, 0], "shin_R": [86, 0, 0],
+          "upper_arm_L": [-35, 10, -18], "forearm_L": [-75, 0, 25],
+          "upper_arm_R": [-32, -10, 18], "forearm_R": [-78, 0, -22]
+        }
+      }
+    },
+    {
+      "pose_id": "seated_chin_rest",
+      "title": "单手托腮坐姿 / Seated Chin Rest",
+      "category": "seated",
+      "tags": ["seated", "chin_rest", "thinking", "portrait", "托腮", "坐姿", "沉思"],
+      "description": "Seated thinker pose with right elbow supported and hand raised near the chin.",
+      "camera_hint": {"focal_mm": 65.0, "distance_m": 1.75, "target_z_m": 1.38},
+      "pose": {
+        "pose_id": "seated_chin_rest",
+        "head_yaw": -12.0, "head_pitch": 8.0, "head_roll": -6.0,
+        "torso_yaw": 12.0, "torso_pitch": 10.0, "torso_roll": 0.0,
+        "joints": {
+          "thigh_L": [-84, 0, -5], "thigh_R": [-84, 0, 5],
+          "shin_L": [86, 0, 0], "shin_R": [86, 0, 0],
+          "upper_arm_L": [-15, 0, -16], "forearm_L": [-55, 0, 18],
+          "upper_arm_R": [-52, -18, 12], "forearm_R": [-115, 0, -16], "hand_R": [-10, 0, 0]
         }
       }
     },
@@ -142,26 +169,16 @@
       "category": "seated",
       "tags": ["seated", "arms_crossed", "confident", "抱臂", "坐姿", "端坐"],
       "description": "Upright seated pose with arms folded across the chest.",
-      "camera_hint": {"focal_mm": 60.0, "distance_m": 1.75, "target_z_m": 1.28},
+      "camera_hint": {"focal_mm": 60.0, "distance_m": 1.85, "target_z_m": 1.35},
       "pose": {
         "pose_id": "seated_arms_crossed",
-        "head_yaw": -8.0,
-        "head_pitch": 2.0,
-        "head_roll": 0.0,
-        "torso_yaw": 10.0,
-        "torso_pitch": -2.0,
-        "torso_roll": 0.0,
-        "left_shoulder_pitch": -25.0,
-        "right_shoulder_pitch": -28.0,
+        "head_yaw": -8.0, "head_pitch": 2.0, "head_roll": 0.0,
+        "torso_yaw": 10.0, "torso_pitch": -2.0, "torso_roll": 0.0,
         "joints": {
-          "thigh_L": [-84, 0, -4],
-          "thigh_R": [-84, 0, 4],
-          "shin_L": [86, 0, 0],
-          "shin_R": [86, 0, 0],
-          "upper_arm_L": [-25, 22, -22],
-          "forearm_L": [-95, 0, 48],
-          "upper_arm_R": [-28, -22, 22],
-          "forearm_R": [-98, 0, -48]
+          "thigh_L": [-84, 0, -4], "thigh_R": [-84, 0, 4],
+          "shin_L": [86, 0, 0], "shin_R": [86, 0, 0],
+          "upper_arm_L": [-25, 22, -22], "forearm_L": [-95, 0, 48],
+          "upper_arm_R": [-28, -22, 22], "forearm_R": [-98, 0, -48]
         }
       }
     },
@@ -171,26 +188,35 @@
       "category": "seated",
       "tags": ["seated", "female", "woman", "lookback", "portrait", "女性", "端坐", "回望"],
       "description": "Graceful seated pose with shoulders turned 28 deg and head turning back over the shoulder.",
-      "camera_hint": {"focal_mm": 75.0, "distance_m": 1.55, "target_z_m": 1.30},
+      "camera_hint": {"focal_mm": 70.0, "distance_m": 1.75, "target_z_m": 1.36},
       "pose": {
         "pose_id": "woman_seated_lookback",
-        "head_yaw": -32.0,
-        "head_pitch": 4.0,
-        "head_roll": 4.0,
-        "torso_yaw": 28.0,
-        "torso_pitch": -3.0,
-        "torso_roll": -2.0,
-        "left_shoulder_pitch": -10.0,
-        "right_shoulder_pitch": -14.0,
+        "head_yaw": -32.0, "head_pitch": 4.0, "head_roll": 4.0,
+        "torso_yaw": 28.0, "torso_pitch": -3.0, "torso_roll": -2.0,
         "joints": {
-          "thigh_L": [-84, 0, -3],
-          "thigh_R": [-84, 0, 3],
-          "shin_L": [86, 0, 0],
-          "shin_R": [86, 0, 0],
-          "upper_arm_L": [-10, 0, -14],
-          "forearm_L": [-48, 0, 16],
-          "upper_arm_R": [-14, 0, 14],
-          "forearm_R": [-52, 0, -16]
+          "thigh_L": [-84, 0, -3], "thigh_R": [-84, 0, 3],
+          "shin_L": [86, 0, 0], "shin_R": [86, 0, 0],
+          "upper_arm_L": [-10, 0, -14], "forearm_L": [-48, 0, 16],
+          "upper_arm_R": [-14, 0, 14], "forearm_R": [-52, 0, -16]
+        }
+      }
+    },
+    {
+      "pose_id": "seated_relaxed_recline",
+      "title": "靠椅放松坐姿 / Seated Relaxed Recline",
+      "category": "seated",
+      "tags": ["seated", "recline", "relaxed", "casual", "靠坐", "放松", "坐姿"],
+      "description": "Slightly reclined seated posture with open shoulders and relaxed knees.",
+      "camera_hint": {"focal_mm": 50.0, "distance_m": 2.0, "target_z_m": 1.25},
+      "pose": {
+        "pose_id": "seated_relaxed_recline",
+        "head_yaw": 12.0, "head_pitch": -4.0, "head_roll": 2.0,
+        "torso_yaw": -14.0, "torso_pitch": -14.0, "torso_roll": 2.0,
+        "joints": {
+          "thigh_L": [-75, 0, -10], "thigh_R": [-78, 0, 12],
+          "shin_L": [72, 0, 0], "shin_R": [78, 0, 0],
+          "upper_arm_L": [10, 0, -18], "forearm_L": [-35, 0, 12],
+          "upper_arm_R": [-12, 0, 18], "forearm_R": [-55, 0, -14]
         }
       }
     },
@@ -203,23 +229,66 @@
       "camera_hint": {"focal_mm": 50.0, "distance_m": 2.6, "target_z_m": 0.95},
       "pose": {
         "pose_id": "contrapposto_standing",
-        "head_yaw": -12.0,
-        "head_pitch": 2.0,
-        "head_roll": 3.0,
-        "torso_yaw": 10.0,
-        "torso_pitch": 0.0,
-        "torso_roll": -5.0,
-        "left_shoulder_pitch": 0.0,
-        "right_shoulder_pitch": 0.0,
+        "head_yaw": -12.0, "head_pitch": 2.0, "head_roll": 3.0,
+        "torso_yaw": 10.0, "torso_pitch": 0.0, "torso_roll": -5.0,
         "joints": {
           "pelvis": [0, 0, 5],
-          "thigh_L": [-12, 0, -4],
-          "shin_L": [20, 0, 0],
-          "thigh_R": [4, 0, 3],
-          "upper_arm_L": [6, 0, -16],
-          "forearm_L": [-22, 0, 0],
-          "upper_arm_R": [-8, 0, 15],
-          "forearm_R": [-35, 0, -10]
+          "thigh_L": [-12, 0, -4], "shin_L": [20, 0, 0], "thigh_R": [4, 0, 3],
+          "upper_arm_L": [6, 0, -16], "forearm_L": [-22, 0, 0],
+          "upper_arm_R": [-8, 0, 15], "forearm_R": [-35, 0, -10]
+        }
+      }
+    },
+    {
+      "pose_id": "standing_hands_hips",
+      "title": "叉腰站姿 / Standing Hands on Hips",
+      "category": "standing",
+      "tags": ["standing", "hands_on_hips", "confident", "叉腰", "站姿", "自信"],
+      "description": "Confident standing posture with both hands resting on the iliac crest.",
+      "camera_hint": {"focal_mm": 50.0, "distance_m": 2.5, "target_z_m": 1.0},
+      "pose": {
+        "pose_id": "standing_hands_hips",
+        "head_yaw": -8.0, "head_pitch": -2.0, "head_roll": 0.0,
+        "torso_yaw": 12.0, "torso_pitch": -2.0, "torso_roll": 0.0,
+        "joints": {
+          "upper_arm_L": [8, 0, -34], "forearm_L": [-55, 0, 58],
+          "upper_arm_R": [8, 0, 34], "forearm_R": [-55, 0, -58],
+          "thigh_L": [0, 0, -4], "thigh_R": [0, 0, 4]
+        }
+      }
+    },
+    {
+      "pose_id": "standing_hands_behind",
+      "title": "背手站姿 / Standing Hands Behind Back",
+      "category": "standing",
+      "tags": ["standing", "hands_behind", "formal", "背手", "站姿", "绅士"],
+      "description": "Formal upright stance with shoulders back and hands clasped behind the lower back.",
+      "camera_hint": {"focal_mm": 55.0, "distance_m": 2.4, "target_z_m": 1.05},
+      "pose": {
+        "pose_id": "standing_hands_behind",
+        "head_yaw": -15.0, "head_pitch": 0.0, "head_roll": 0.0,
+        "torso_yaw": 18.0, "torso_pitch": -2.0, "torso_roll": 0.0,
+        "joints": {
+          "upper_arm_L": [22, -10, -14], "forearm_L": [-48, 0, 36],
+          "upper_arm_R": [22, 10, 14], "forearm_R": [-48, 0, -36]
+        }
+      }
+    },
+    {
+      "pose_id": "standing_three_quarter_turn",
+      "title": "半侧身站姿 / Three-Quarter Turn Standing",
+      "category": "standing",
+      "tags": ["standing", "three_quarter", "turn", "半侧", "站姿", "全身"],
+      "description": "Three-quarter full-body turn showing ribcage depth and shoulder foreshortening.",
+      "camera_hint": {"focal_mm": 50.0, "distance_m": 2.6, "target_z_m": 0.95},
+      "pose": {
+        "pose_id": "standing_three_quarter_turn",
+        "head_yaw": -28.0, "head_pitch": 2.0, "head_roll": -1.5,
+        "torso_yaw": 36.0, "torso_pitch": 2.0, "torso_roll": 0.0,
+        "joints": {
+          "pelvis": [0, 28, 0],
+          "upper_arm_L": [5, 0, -12], "forearm_L": [-18, 0, 0],
+          "upper_arm_R": [-10, 0, 12], "forearm_R": [-28, 0, -10]
         }
       }
     },
@@ -232,20 +301,121 @@
       "camera_hint": {"focal_mm": 50.0, "distance_m": 1.65, "target_z_m": 1.38},
       "pose": {
         "pose_id": "hand_reaching_forward",
-        "head_yaw": -8.0,
-        "head_pitch": 0.0,
-        "head_roll": 0.0,
-        "torso_yaw": 12.0,
-        "torso_pitch": 4.0,
-        "torso_roll": 0.0,
-        "left_shoulder_pitch": 0.0,
-        "right_shoulder_pitch": -72.0,
+        "head_yaw": -8.0, "head_pitch": 0.0, "head_roll": 0.0,
+        "torso_yaw": 12.0, "torso_pitch": 4.0, "torso_roll": 0.0,
         "joints": {
-          "upper_arm_L": [5, 0, -14],
-          "forearm_L": [-15, 0, 0],
-          "upper_arm_R": [-72, -12, 10],
-          "forearm_R": [-22, 0, 0],
-          "hand_R": [-15, 0, 0]
+          "upper_arm_L": [5, 0, -14], "forearm_L": [-15, 0, 0],
+          "upper_arm_R": [-72, -12, 10], "forearm_R": [-22, 0, 0], "hand_R": [-15, 0, 0]
+        }
+      }
+    },
+    {
+      "pose_id": "gesture_hand_on_chest",
+      "title": "单手抚胸 / Hand on Chest",
+      "category": "gesture",
+      "tags": ["gesture", "hand", "chest", "portrait", "抚胸", "手势", "肖像"],
+      "description": "Expressive portrait gesture with right hand placed gently over the sternum.",
+      "camera_hint": {"focal_mm": 65.0, "distance_m": 1.55, "target_z_m": 1.38},
+      "pose": {
+        "pose_id": "gesture_hand_on_chest",
+        "head_yaw": -14.0, "head_pitch": 3.0, "head_roll": -2.0,
+        "torso_yaw": 14.0, "torso_pitch": 2.0, "torso_roll": 0.0,
+        "joints": {
+          "upper_arm_L": [6, 0, -14], "forearm_L": [-20, 0, 0],
+          "upper_arm_R": [-28, -18, 22], "forearm_R": [-98, 0, -42], "hand_R": [10, -15, 0]
+        }
+      }
+    },
+    {
+      "pose_id": "gesture_hands_clasped",
+      "title": "双手交握于腹前 / Hands Clasped Front",
+      "category": "gesture",
+      "tags": ["gesture", "hands_clasped", "portrait", "standing", "交握", "手势", "站姿"],
+      "description": "Composed figure with both forearms angled inward and hands clasped at waist level.",
+      "camera_hint": {"focal_mm": 55.0, "distance_m": 1.85, "target_z_m": 1.25},
+      "pose": {
+        "pose_id": "gesture_hands_clasped",
+        "head_yaw": -8.0, "head_pitch": 4.0, "head_roll": 0.0,
+        "torso_yaw": 10.0, "torso_pitch": 2.0, "torso_roll": 0.0,
+        "joints": {
+          "upper_arm_L": [-16, 12, -16], "forearm_L": [-62, 0, 32],
+          "upper_arm_R": [-16, -12, 16], "forearm_R": [-62, 0, -32]
+        }
+      }
+    },
+    {
+      "pose_id": "gesture_open_palm_offer",
+      "title": "摊手示意 / Open Palm Gesture",
+      "category": "gesture",
+      "tags": ["gesture", "open_palm", "presentation", "摊手", "手势", "动态"],
+      "description": "One arm extended slightly forward and outward in an open, conversational gesture.",
+      "camera_hint": {"focal_mm": 55.0, "distance_m": 1.75, "target_z_m": 1.32},
+      "pose": {
+        "pose_id": "gesture_open_palm_offer",
+        "head_yaw": -10.0, "head_pitch": 0.0, "head_roll": 2.0,
+        "torso_yaw": 14.0, "torso_pitch": 2.0, "torso_roll": 0.0,
+        "joints": {
+          "upper_arm_L": [-38, 12, -24], "forearm_L": [-42, 0, 12], "hand_L": [-12, 0, 0],
+          "upper_arm_R": [4, 0, 14], "forearm_R": [-22, 0, 0]
+        }
+      }
+    },
+    {
+      "pose_id": "action_walking_stride",
+      "title": "大步前行 / Dynamic Walking Stride",
+      "category": "action",
+      "tags": ["action", "walking", "stride", "dynamic", "行走", "迈步", "动态"],
+      "description": "Mid-stride walking pose with counter-rotated torso and swinging arms.",
+      "camera_hint": {"focal_mm": 50.0, "distance_m": 2.65, "target_z_m": 0.95},
+      "pose": {
+        "pose_id": "action_walking_stride",
+        "head_yaw": -14.0, "head_pitch": 0.0, "head_roll": 0.0,
+        "torso_yaw": -12.0, "torso_pitch": 8.0, "torso_roll": 0.0,
+        "joints": {
+          "pelvis": [0, 14, 0],
+          "thigh_L": [-28, 0, -3], "shin_L": [18, 0, 0],
+          "thigh_R": [22, 0, 3], "shin_R": [24, 0, 0],
+          "upper_arm_L": [24, 0, -12], "forearm_L": [-26, 0, 0],
+          "upper_arm_R": [-28, 0, 12], "forearm_R": [-42, 0, 0]
+        }
+      }
+    },
+    {
+      "pose_id": "action_sword_ready",
+      "title": "侧身持剑蓄势 / Sword Ready Stance",
+      "category": "action",
+      "tags": ["action", "sword", "combat", "dynamic", "持剑", "蓄势", "动态"],
+      "description": "Dynamic combat stance with lowered center of gravity and raised right forearm.",
+      "camera_hint": {"focal_mm": 45.0, "distance_m": 2.6, "target_z_m": 0.92},
+      "pose": {
+        "pose_id": "action_sword_ready",
+        "head_yaw": -36.0, "head_pitch": 4.0, "head_roll": 0.0,
+        "torso_yaw": 34.0, "torso_pitch": 12.0, "torso_roll": 0.0,
+        "joints": {
+          "pelvis": [0, 32, 0],
+          "thigh_L": [-32, 0, -14], "shin_L": [42, 0, 0],
+          "thigh_R": [18, 0, 14], "shin_R": [34, 0, 0],
+          "upper_arm_L": [18, 0, -28], "forearm_L": [-48, 0, 0],
+          "upper_arm_R": [-46, -15, 22], "forearm_R": [-74, 0, -18]
+        }
+      }
+    },
+    {
+      "pose_id": "action_kneeling_one_knee",
+      "title": "单膝跪地 / One-Knee Kneeling",
+      "category": "action",
+      "tags": ["action", "kneeling", "dynamic", "knight", "单膝跪地", "动态"],
+      "description": "One knee lowered toward the ground with upright torso and balanced arms.",
+      "camera_hint": {"focal_mm": 50.0, "distance_m": 2.35, "target_z_m": 0.72},
+      "pose": {
+        "pose_id": "action_kneeling_one_knee",
+        "head_yaw": -14.0, "head_pitch": -4.0, "head_roll": 0.0,
+        "torso_yaw": 16.0, "torso_pitch": 8.0, "torso_roll": 0.0,
+        "joints": {
+          "thigh_L": [-86, 0, -6], "shin_L": [88, 0, 0],
+          "thigh_R": [12, 0, 6], "shin_R": [95, 0, 0],
+          "upper_arm_L": [-24, 0, -16], "forearm_L": [-62, 0, 18],
+          "upper_arm_R": [10, 0, 16], "forearm_R": [-35, 0, 0]
         }
       }
     }

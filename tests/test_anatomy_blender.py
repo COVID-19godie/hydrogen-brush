@@ -19,6 +19,9 @@ def test_pose_library_search_and_adjust() -> None:
     en_hits = search_poses("three_quarter")
     assert any(p["pose_id"] == "portrait_three_quarter" for p in en_hits)
 
+    for cat in ("portrait", "seated", "standing", "gesture", "action"):
+        assert len(search_poses("", category=cat)) >= 3
+
     spec, cam_hint = pose_spec_from_preset("gentleman_seated_book")
     assert spec.pose_id == "gentleman_seated_book"
     assert "focal_mm" in cam_hint
