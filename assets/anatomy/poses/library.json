@@ -1,0 +1,253 @@
+{
+  "version": "1.0",
+  "poses": [
+    {
+      "pose_id": "neutral_standing",
+      "title": "标准解剖站姿 / Neutral Standing",
+      "category": "standing",
+      "tags": ["standing", "neutral", "full_body", "站姿", "正面", "全身"],
+      "description": "Balanced anatomical standing pose with relaxed arms.",
+      "camera_hint": {"focal_mm": 50.0, "distance_m": 2.6, "target_z_m": 0.95},
+      "pose": {
+        "pose_id": "neutral_standing",
+        "head_yaw": 0.0,
+        "head_pitch": 0.0,
+        "head_roll": 0.0,
+        "torso_yaw": 0.0,
+        "torso_pitch": 0.0,
+        "torso_roll": 0.0,
+        "left_shoulder_pitch": 0.0,
+        "right_shoulder_pitch": 0.0,
+        "joints": {
+          "upper_arm_L": [0, 0, -12],
+          "upper_arm_R": [0, 0, 12],
+          "forearm_L": [-8, 0, 0],
+          "forearm_R": [-8, 0, 0]
+        }
+      }
+    },
+    {
+      "pose_id": "portrait_front_bust",
+      "title": "古典正面胸像 / Classical Front Bust",
+      "category": "portrait",
+      "tags": ["portrait", "bust", "front", "classical", "肖像", "正面", "胸像"],
+      "description": "Composed front-facing portrait bust with subtle neck poise.",
+      "camera_hint": {"focal_mm": 85.0, "distance_m": 1.35, "target_z_m": 1.48},
+      "pose": {
+        "pose_id": "portrait_front_bust",
+        "head_yaw": -4.0,
+        "head_pitch": 2.0,
+        "head_roll": 1.5,
+        "torso_yaw": 5.0,
+        "torso_pitch": 0.0,
+        "torso_roll": 0.0,
+        "left_shoulder_pitch": 0.0,
+        "right_shoulder_pitch": 0.0,
+        "joints": {
+          "upper_arm_L": [5, 0, -14],
+          "upper_arm_R": [5, 0, 14],
+          "forearm_L": [-12, 0, 0],
+          "forearm_R": [-12, 0, 0]
+        }
+      }
+    },
+    {
+      "pose_id": "portrait_three_quarter",
+      "title": "古典 3/4 侧颜肖像 / Three-Quarter Portrait",
+      "category": "portrait",
+      "tags": ["portrait", "three_quarter", "3/4", "side", "肖像", "侧颜", "半侧"],
+      "description": "Classic Renaissance 3/4 portrait: torso turned slightly away, head turned back toward viewer.",
+      "camera_hint": {"focal_mm": 85.0, "distance_m": 1.4, "target_z_m": 1.48},
+      "pose": {
+        "pose_id": "portrait_three_quarter",
+        "head_yaw": -22.0,
+        "head_pitch": 3.0,
+        "head_roll": -2.0,
+        "torso_yaw": 18.0,
+        "torso_pitch": 2.0,
+        "torso_roll": 0.0,
+        "left_shoulder_pitch": 0.0,
+        "right_shoulder_pitch": 0.0,
+        "joints": {
+          "upper_arm_L": [8, 0, -15],
+          "upper_arm_R": [6, 0, 15],
+          "forearm_L": [-20, 0, 0],
+          "forearm_R": [-18, 0, 0]
+        }
+      }
+    },
+    {
+      "pose_id": "gentleman_seated_book",
+      "title": "男性坐姿持书 / Gentleman Seated Holding Book",
+      "category": "seated",
+      "tags": ["seated", "book", "reading", "male", "gentleman", "portrait", "坐姿", "持书", "男性", "肖像"],
+      "description": "Seated 3/4 gentleman portrait with torso angled, left arm resting and right hand holding a book.",
+      "camera_hint": {"focal_mm": 60.0, "distance_m": 1.95, "target_z_m": 1.38},
+      "pose": {
+        "pose_id": "gentleman_seated_book",
+        "head_yaw": -24.0,
+        "head_pitch": 2.0,
+        "head_roll": -2.5,
+        "torso_yaw": 16.0,
+        "torso_pitch": 6.0,
+        "torso_roll": 1.5,
+        "left_shoulder_pitch": -18.0,
+        "right_shoulder_pitch": -28.0,
+        "joints": {
+          "thigh_L": [-82, 0, -6],
+          "thigh_R": [-82, 0, 6],
+          "shin_L": [85, 0, 0],
+          "shin_R": [85, 0, 0],
+          "upper_arm_L": [-18, 12, -16],
+          "forearm_L": [-68, 0, 22],
+          "hand_L": [0, 15, 0],
+          "upper_arm_R": [-28, -14, 18],
+          "forearm_R": [-82, 0, -24],
+          "hand_R": [-12, -20, 0]
+        }
+      }
+    },
+    {
+      "pose_id": "seated_leaning_desk",
+      "title": "扶桌沉思坐姿 / Seated Leaning on Desk",
+      "category": "seated",
+      "tags": ["seated", "desk", "leaning", "thinking", "扶桌", "坐姿", "沉思", "男性"],
+      "description": "Forward-leaning seated pose with arms resting on an implied desk surface.",
+      "camera_hint": {"focal_mm": 55.0, "distance_m": 1.7, "target_z_m": 1.25},
+      "pose": {
+        "pose_id": "seated_leaning_desk",
+        "head_yaw": -10.0,
+        "head_pitch": -8.0,
+        "head_roll": 3.0,
+        "torso_yaw": 8.0,
+        "torso_pitch": 18.0,
+        "torso_roll": 0.0,
+        "left_shoulder_pitch": -35.0,
+        "right_shoulder_pitch": -32.0,
+        "joints": {
+          "thigh_L": [-85, 0, -5],
+          "thigh_R": [-85, 0, 5],
+          "shin_L": [86, 0, 0],
+          "shin_R": [86, 0, 0],
+          "upper_arm_L": [-35, 10, -18],
+          "forearm_L": [-75, 0, 25],
+          "upper_arm_R": [-32, -10, 18],
+          "forearm_R": [-78, 0, -22]
+        }
+      }
+    },
+    {
+      "pose_id": "seated_arms_crossed",
+      "title": "抱臂端坐 / Seated Arms Crossed",
+      "category": "seated",
+      "tags": ["seated", "arms_crossed", "confident", "抱臂", "坐姿", "端坐"],
+      "description": "Upright seated pose with arms folded across the chest.",
+      "camera_hint": {"focal_mm": 60.0, "distance_m": 1.75, "target_z_m": 1.28},
+      "pose": {
+        "pose_id": "seated_arms_crossed",
+        "head_yaw": -8.0,
+        "head_pitch": 2.0,
+        "head_roll": 0.0,
+        "torso_yaw": 10.0,
+        "torso_pitch": -2.0,
+        "torso_roll": 0.0,
+        "left_shoulder_pitch": -25.0,
+        "right_shoulder_pitch": -28.0,
+        "joints": {
+          "thigh_L": [-84, 0, -4],
+          "thigh_R": [-84, 0, 4],
+          "shin_L": [86, 0, 0],
+          "shin_R": [86, 0, 0],
+          "upper_arm_L": [-25, 22, -22],
+          "forearm_L": [-95, 0, 48],
+          "upper_arm_R": [-28, -22, 22],
+          "forearm_R": [-98, 0, -48]
+        }
+      }
+    },
+    {
+      "pose_id": "woman_seated_lookback",
+      "title": "女性端坐回望 / Woman Seated Looking Back",
+      "category": "seated",
+      "tags": ["seated", "female", "woman", "lookback", "portrait", "女性", "端坐", "回望"],
+      "description": "Graceful seated pose with shoulders turned 28 deg and head turning back over the shoulder.",
+      "camera_hint": {"focal_mm": 75.0, "distance_m": 1.55, "target_z_m": 1.30},
+      "pose": {
+        "pose_id": "woman_seated_lookback",
+        "head_yaw": -32.0,
+        "head_pitch": 4.0,
+        "head_roll": 4.0,
+        "torso_yaw": 28.0,
+        "torso_pitch": -3.0,
+        "torso_roll": -2.0,
+        "left_shoulder_pitch": -10.0,
+        "right_shoulder_pitch": -14.0,
+        "joints": {
+          "thigh_L": [-84, 0, -3],
+          "thigh_R": [-84, 0, 3],
+          "shin_L": [86, 0, 0],
+          "shin_R": [86, 0, 0],
+          "upper_arm_L": [-10, 0, -14],
+          "forearm_L": [-48, 0, 16],
+          "upper_arm_R": [-14, 0, 14],
+          "forearm_R": [-52, 0, -16]
+        }
+      }
+    },
+    {
+      "pose_id": "contrapposto_standing",
+      "title": "古典对立平衡站姿 / Classical Contrapposto",
+      "category": "standing",
+      "tags": ["standing", "contrapposto", "classical", "full_body", "站姿", "对立平衡", "古典"],
+      "description": "Weight shifted onto right leg with counter-tilted pelvis and shoulders.",
+      "camera_hint": {"focal_mm": 50.0, "distance_m": 2.6, "target_z_m": 0.95},
+      "pose": {
+        "pose_id": "contrapposto_standing",
+        "head_yaw": -12.0,
+        "head_pitch": 2.0,
+        "head_roll": 3.0,
+        "torso_yaw": 10.0,
+        "torso_pitch": 0.0,
+        "torso_roll": -5.0,
+        "left_shoulder_pitch": 0.0,
+        "right_shoulder_pitch": 0.0,
+        "joints": {
+          "pelvis": [0, 0, 5],
+          "thigh_L": [-12, 0, -4],
+          "shin_L": [20, 0, 0],
+          "thigh_R": [4, 0, 3],
+          "upper_arm_L": [6, 0, -16],
+          "forearm_L": [-22, 0, 0],
+          "upper_arm_R": [-8, 0, 15],
+          "forearm_R": [-35, 0, -10]
+        }
+      }
+    },
+    {
+      "pose_id": "hand_reaching_forward",
+      "title": "前伸手势透视 / Hand Reaching Forward",
+      "category": "gesture",
+      "tags": ["hand", "foreshortening", "gesture", "reach", "手部", "前伸", "透视"],
+      "description": "Right arm extended forward for foreshortening and hand articulation study.",
+      "camera_hint": {"focal_mm": 50.0, "distance_m": 1.65, "target_z_m": 1.38},
+      "pose": {
+        "pose_id": "hand_reaching_forward",
+        "head_yaw": -8.0,
+        "head_pitch": 0.0,
+        "head_roll": 0.0,
+        "torso_yaw": 12.0,
+        "torso_pitch": 4.0,
+        "torso_roll": 0.0,
+        "left_shoulder_pitch": 0.0,
+        "right_shoulder_pitch": -72.0,
+        "joints": {
+          "upper_arm_L": [5, 0, -14],
+          "forearm_L": [-15, 0, 0],
+          "upper_arm_R": [-72, -12, 10],
+          "forearm_R": [-22, 0, 0],
+          "hand_R": [-15, 0, 0]
+        }
+      }
+    }
+  ]
+}

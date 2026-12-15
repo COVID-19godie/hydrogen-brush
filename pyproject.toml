@@ -31,7 +31,8 @@ vision = [
 gemini = ["google-genai>=3.5.0"]
 # legacy/klecks_* (browser painting)
 video = ["playwright>=1.65.3"]
-all = ["brush[vision,gemini,video]"]
+anatomy = ["mediapipe>=0.10.14"]
+all = ["brush[vision,gemini,video,anatomy]"]
 
 [dependency-groups]
 dev = ["pytest>=8.0"]

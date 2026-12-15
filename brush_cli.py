@@ -36,6 +36,12 @@ def _ensure_daemon() -> None:
 
 def main() -> None:
     """Run the CLI and automatically log what the agent did (see engine/agent_log.py)."""
+    if len(sys.argv) > 1 and sys.argv[1] in ("anatomy", "pose"):
+        from anatomy.cli import main as anatomy_main  # noqa: E402
+
+        anatomy_main(sys.argv[1:])
+        return
+
     ai_guess = os.environ.get("BRUSH_AI_NAME", "chatgpt")
     before = current_session(SESSIONS_ROOT, ai_guess)
     ok, t0 = True, time.time()
