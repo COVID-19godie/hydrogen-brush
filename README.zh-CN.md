@@ -87,6 +87,19 @@ uv run python brush_cli.py render my_session
 
 ---
 
+## 🎛️ VLM 指挥官评测与 4B / 9B 回放对比
+
+除了传统油画工作流，Hydrogen 还包含面向多模态/文本模型的闭环 **SceneIR** 空间控制评测基准（~165 KB gzip 体积预算）：
+
+- **Hugging Face 评测集**：[Zhang-mg/hydrogen-brush-benchmark](https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark)
+- **2×2 同屏对比回放（原图 | Qwen3-4B | Qwen3.5-9B | Qwythos-9B）**：
+  - [CityStreet 四宫格回放 (MP4)](docs/showcase/compare_4B_9B_Qwythos_CityStreet.mp4)
+  - [OutdoorPortrait 四宫格回放 (MP4)](docs/showcase/compare_4B_9B_Qwythos_OutdoorPortrait.mp4)
+
+**4B / 9B 模型如何作画（高层决策 + 引擎拟合）**：模型并不直接手写几十万字节的坐标，而是基于统一的 95 KB 初始底座（`gradient_mesh` → `gaussian_splat` → `fiber_trace` → `frequency_field`），输出简短 JSON 指定 2～3 个局部修复框 `rois`、预算分配与 DCT `quant_step`；引擎随后在模型选中的区域内执行 `auto_optimize_region`（回放视频中的黄色选区框）并用 `fit_frequency_field` 收尾高频细节。
+
+---
+
 ## 📁 目录结构
 
 ```text

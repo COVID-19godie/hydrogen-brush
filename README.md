@@ -50,6 +50,23 @@ uv run python -m examples.oil_techniques input.png sessions/reviewed sessions/ne
 
 Choose balanced, contours or texture. Read the last JSON line for keep or stop. Use --single-only for a single-pass comparison. The full report records intermediate decisions and the winning workflow. See [region preparation](docs/OIL_STRUCTURE.md) and [technique controls](docs/OIL_TECHNIQUES.md) for the optional vision workflow. Segmentation needs extra vision dependencies and external model weights.
 
+## VLM Commander Benchmark & 4B / 9B Replays
+
+Beyond oil painting, Hydrogen includes a closed-loop **SceneIR** benchmark evaluating how well 4B and 9B models allocate limited byte budgets (~165 KB gzip) across spatial regions:
+
+- **Dataset on Hugging Face:** [Zhang-mg/hydrogen-brush-benchmark](https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark)
+- **Side-by-side 2×2 Replays (Reference | Qwen3-4B | Qwen3.5-9B | Qwythos-9B):**
+  - [CityStreet 2×2 Replay (MP4)](docs/showcase/compare_4B_9B_Qwythos_CityStreet.mp4)
+  - [OutdoorPortrait 2×2 Replay (MP4)](docs/showcase/compare_4B_9B_Qwythos_OutdoorPortrait.mp4)
+
+**How the 4B/9B models actually paint (Hierarchical Tool-Use):** Models do *not* hand-write raw coordinates. Starting from a shared 95 KB base (`gradient_mesh` → `gaussian_splat` → `fiber_trace` → `frequency_field`), the model outputs a compact JSON plan selecting 2–3 ROI bounding boxes `[x0,y0,x1,y1]`, local geometry budgets, and DCT `quant_step`. The engine then runs `auto_optimize_region` inside each selected box (highlighted in yellow in the replays) followed by `fit_frequency_field` for residual detail:
+
+| Model (L3) | CityStreet MAE ↓ / SSIM ↑ | OutdoorPortrait MAE ↓ / SSIM ↑ |
+|---|---|---|
+| Qwen3-4B | 10.0902 / 0.7712 | 1.7780 / 0.9691 |
+| Qwen3.5-9B | 10.5039 / 0.7437 | 1.8090 / 0.9684 |
+| Qwythos-9B (VLM) | 10.0154 / 0.7651 | 1.8580 / 0.9681 |
+
 ## Study notes
 
 The original experiment used a 724 × 900 analysis canvas. Across the saved stages shown on the cover, mean absolute RGB error fell from 15.747 to 6.778 and edge F1 rose from 11.45% to 83.63%. These results describe one experiment. The viewer uses a different reproduction for comparison, so a new run with the bundled image will differ.
