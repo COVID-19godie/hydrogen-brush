@@ -1,0 +1,100 @@
+{
+  "version": "2.0",
+  "name": "cezanne_constructive",
+  "suitability": {
+    "recommended_subjects": ["still_life", "landscape", "interior"],
+    "avoid_subjects": [],
+    "portrait_mode": "supported"
+  },
+  "color": {
+    "method": "lab_stats",
+    "strength": 0.72,
+    "saturation": 1.12,
+    "contrast": 1.06,
+    "levels": 0,
+    "warmth": 0.03
+  },
+  "segmentation": {
+    "n_segments": 125,
+    "merge_delta_e": 11.0,
+    "boundary_penalty": 18.0,
+    "flatten_regions": 0.03
+  },
+  "painting": {
+    "canvas_style": "oil",
+    "brush_type": "oil_bristle",
+    "coarse_size_px": 23.0,
+    "mid_size_px": 10.5,
+    "fine_size_px": 5.0,
+    "coarse_budget": 240,
+    "mid_budget": 340,
+    "fine_budget": 210,
+    "opacity": 0.94,
+    "grain": 0.14
+  },
+  "contour": {
+    "enabled": false,
+    "strength": 0.0,
+    "width_px": 1.2,
+    "opacity": 0.5,
+    "max_curves": 0,
+    "edge_threshold": 0.3,
+    "simplify": 0.2
+  },
+  "semantic": {
+    "enabled": true,
+    "foreground_priority": 1.35,
+    "background_priority": 0.65,
+    "face_priority": 1.8,
+    "bg_contour_suppress": true
+  },
+  "planning": {
+    "multiscale": true,
+    "semantic_order": true,
+    "coarse_sigma_ratio": 0.18,
+    "mid_sigma_ratio": 0.1
+  },
+  "brushwork": {
+    "flow_mode": "constructive",
+    "length_scale": 1.0,
+    "curvature": 1.0,
+    "angle_jitter": 3.5,
+    "broken_color": 0.025,
+    "highlight_strokes": 18
+  },
+  "constructive": {
+    "region_weight": 0.65,
+    "local_weight": 0.25,
+    "global_weight": 0.1,
+    "global_angle_deg": 35.0,
+    "max_region_turn_deg": 35.0,
+    "temperature_shift": 0.12
+  },
+  "kuwahara": {
+    "enabled": true,
+    "sectors": 8,
+    "radius_px": 5,
+    "tensor_sigma": 2.0,
+    "max_aspect_ratio": 2.25,
+    "underpaint_mix": 0.9,
+    "mid_mix": 0.7,
+    "detail_mix": 0.3
+  },
+  "layer_opacity": {
+    "underpaint": 0.96,
+    "mid": 0.89,
+    "transition": 0.2,
+    "detail": 0.91,
+    "highlight": 0.97
+  },
+  "transition": {
+    "budget": 0,
+    "size_px": 8.0
+  },
+  "paint_target": {
+    "shadow_lift": 0.02,
+    "warm_cool_split": 0.24,
+    "shadow_compress": 0.1
+  },
+  "seed": 42
+}

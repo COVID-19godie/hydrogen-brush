@@ -1,0 +1,76 @@
+{
+  "version": "2.0",
+  "name": "sargent_alla_prima",
+  "suitability": {
+    "recommended_subjects": ["portrait", "figure", "interior"],
+    "avoid_subjects": [],
+    "portrait_mode": "primary"
+  },
+  "color": {
+    "method": "lab_stats",
+    "strength": 0.68,
+    "saturation": 0.96,
+    "contrast": 1.15,
+    "levels": 0,
+    "warmth": 0.04
+  },
+  "segmentation": {
+    "n_segments": 85,
+    "merge_delta_e": 15.0,
+    "boundary_penalty": 28.0,
+    "flatten_regions": 0.12
+  },
+  "painting": {
+    "canvas_style": "oil",
+    "brush_type": "oil_bristle",
+    "coarse_size_px": 28.0,
+    "mid_size_px": 12.0,
+    "fine_size_px": 4.5,
+    "coarse_budget": 220,
+    "mid_budget": 220,
+    "fine_budget": 300,
+    "opacity": 0.95,
+    "grain": 0.12
+  },
+  "contour": {
+    "enabled": false,
+    "strength": 0.0,
+    "width_px": 1.0,
+    "opacity": 0.0,
+    "max_curves": 0,
+    "edge_threshold": 0.3,
+    "simplify": 0.2
+  },
+  "semantic": {
+    "enabled": true,
+    "foreground_priority": 1.4,
+    "background_priority": 0.35,
+    "face_priority": 2.1,
+    "bg_contour_suppress": true
+  },
+  "brushwork": {
+    "flow_mode": "tangent",
+    "length_scale": 1.3,
+    "curvature": 0.45,
+    "angle_jitter": 3.0,
+    "broken_color": 0.03,
+    "highlight_strokes": 50
+  },
+  "layer_opacity": {
+    "underpaint": 0.95,
+    "mid": 0.74,
+    "transition": 0.3,
+    "detail": 0.9,
+    "highlight": 0.98
+  },
+  "transition": {
+    "budget": 140,
+    "size_px": 12.0
+  },
+  "paint_target": {
+    "shadow_lift": -0.06,
+    "warm_cool_split": 0.15,
+    "shadow_compress": 0.48
+  },
+  "seed": 42
+}
