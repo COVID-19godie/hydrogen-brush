@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把图像降维成带语义标签的 JSON：模型负责修改，确定性引擎负责渲染 —— Hydrogen Brush 系统（网页版）</title>
+<meta name="description" content="Hydrogen Brush 中文网页版论文：把图像降维成带语义标签的 JSON，模型负责修改，确定性引擎负责渲染。">
+<script>
+window.MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{--ink:#1d232a;--muted:#5b6672;--line:#e3e8ee;--accent:#0b63c6;--soft:#f6f8fb;}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#f4f6f9;color:var(--ink);font:17px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;}
+.wrap{max-width:940px;margin:0 auto;padding:0 22px 60px;}
+header.top{background:linear-gradient(135deg,#0b3b75,#0b63c6);color:#fff;padding:38px 0 30px;margin-bottom:26px;}
+header.top .wrap{padding-bottom:0;}
+header.top .badge{display:inline-block;font-size:13px;letter-spacing:.04em;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:3px 12px;margin-bottom:14px;}
+header.top h1{font-family:Georgia,"Songti SC","Noto Serif SC",serif;font-size:31px;line-height:1.35;margin:0 0 12px;font-weight:700;}
+header.top p.sub{margin:0 0 16px;color:#dbe9ff;font-size:16px;}
+header.top .links a{display:inline-block;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:5px 12px;margin:4px 8px 0 0;font-size:14px;}
+header.top .links a:hover{background:rgba(255,255,255,.15);}
+main{background:#fff;border:1px solid var(--line);border-radius:14px;padding:36px 46px 46px;box-shadow:0 6px 24px rgba(15,35,60,.06);}
+main h1{display:none}
+main h2{font-size:24px;margin:44px 0 14px;padding-top:8px;border-top:2px solid var(--soft);line-height:1.4;}
+main h3{font-size:19px;margin:28px 0 10px;color:#123a66;}
+main p{margin:12px 0;text-align:justify;}
+main blockquote{margin:0 0 22px;padding:12px 18px;background:var(--soft);border-left:4px solid var(--accent);color:var(--muted);font-size:15px;border-radius:0 8px 8px 0;}
+main blockquote p{margin:4px 0;text-align:left;}
+main a{color:var(--accent);text-decoration:none;}
+main a:hover{text-decoration:underline;}
+main code{font-family:"SFMono-Regular",Consolas,Menlo,monospace;font-size:.88em;background:#f1f4f8;border:1px solid #e4e9f0;border-radius:4px;padding:1px 5px;}
+main table{width:100%;border-collapse:collapse;margin:18px 0 24px;font-size:14.5px;line-height:1.6;display:table;}
+main th,main td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left;}
+main table th:first-child,main table td:first-child{white-space:nowrap;}
+main th{background:#eef3fa;font-weight:600;border-top:2px solid #c9d8ec;}
+main tr:nth-child(even) td{background:#fbfcfe;}
+main table code{white-space:normal;word-break:break-word;}
+figure.fig{margin:26px 0 28px;padding:0;text-align:center;}
+figure.fig img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 4px 16px rgba(15,35,60,.08);}
+figure.fig figcaption{display:block;text-align:left;font-size:14.5px;line-height:1.7;color:var(--muted);margin-top:10px;padding:0 6px;}
+figure.fig figcaption strong{color:#25313d;}
+.toc{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 20px;margin:0 0 22px;font-size:15px;}
+.toc .toctitle{font-weight:700;font-size:16px;margin-bottom:6px;}
+.toc ul{list-style:none;margin:0;padding-left:0;}
+.toc ul ul{padding-left:18px;}
+.toc li{margin:3px 0;}
+.toc a{color:#24415f;text-decoration:none;}
+.toc a:hover{color:var(--accent);text-decoration:underline;}
+footer.foot{max-width:940px;margin:18px auto 0;padding:0 22px;color:var(--muted);font-size:13.5px;text-align:center;}
+@media (max-width:720px){
+  body{font-size:16px;}
+  main{padding:22px 18px 30px;border-radius:10px;}
+  header.top h1{font-size:24px;}
+  main table{display:block;overflow-x:auto;}
+  main p{text-align:left;}
+}
+@media print{
+  body{background:#fff;}
+  header.top{background:#fff;color:#000;padding:0 0 10px;}
+  header.top .links,header.top .badge{display:none;}
+  main{border:0;box-shadow:none;padding:0;}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <span class="badge">在线网页版 · 无需下载 PDF</span>
+    <h1>把图像降维成带语义标签的 JSON：模型负责修改，确定性引擎负责渲染</h1>
+    <p class="sub">Hydrogen Brush 系统 · 中文阅读版 · 张铭戈（Mingge Zhang）· 华中师范大学</p>
+    <div class="links">
+      <a href="https://zenodo.org/records/25407556">Zenodo 记录页</a>
+      <a href="https://doi.org/10.5281/zenodo.25406470">DOI: 10.5281/zenodo.25406470</a>
+      <a href="https://github.com/COVID-19godie/hydrogen-brush-public">GitHub 仓库</a>
+      <a href="https://zenodo.org/records/25407556/preview/main_zh.pdf?include_deleted=0">中文 PDF 预览</a>
+      <a href="https://zenodo.org/records/25407556/preview/main.pdf?include_deleted=0">English PDF</a>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+<main>
+<h1 id="json-hydrogen-brush">把图像降维成带语义标签的 JSON：模型负责修改，确定性引擎负责渲染 —— Hydrogen Brush 系统（中文阅读版）</h1>
+<blockquote>
+<p>本文件是 <code>main.tex</code> / <code>main.pdf</code> 的中文对照，供作者通读与核对使用；正式投稿以英文版为准。数字、表格、结论与英文版一致。带图带表的排版版中文 PDF 见 <code>main_zh.pdf</code>（源文件 <code>main_zh.tex</code>）。归档概念 DOI：<a href="https://doi.org/10.5281/zenodo.25406470">10.5281/zenodo.25406470</a>。</p>
+</blockquote>
+<div class="toc"><span class="toctitle">目录</span><ul>
+<li><a href="#_1">摘要</a></li>
+<li><a href="#1">1 引言</a><ul>
+<li><a href="#_2">设计直觉：画家的工作流</a></li>
+<li><a href="#_3">四大支柱</a></li>
+<li><a href="#_4">贡献</a></li>
+<li><a href="#_5">证据披露</a></li>
+</ul>
+</li>
+<li><a href="#2">2 相关工作</a></li>
+<li><a href="#3-llm">3 混合架构：LLM 作为资源分配器，确定性引擎作为执行器</a><ul>
+<li><a href="#31">3.1 总览与设计需求</a></li>
+<li><a href="#32">3.2 信息降维</a></li>
+<li><a href="#33">3.3 责任边界、计划校验与审计</a></li>
+<li><a href="#34-scene-ir">3.4 Scene IR 基元与确定性解码</a></li>
+<li><a href="#35">3.5 预算受限的资源分配闭环</a></li>
+<li><a href="#36">3.6 上下文释放与确定性重放</a></li>
+<li><a href="#37">3.7 物理绘画层与人机接力</a></li>
+</ul>
+</li>
+<li><a href="#4">4 基准设计</a><ul>
+<li><a href="#41">4.1 场景与预算</a></li>
+<li><a href="#42-llm-ai">4.2 作为非 LLM 分配策略的零 AI 基线</a></li>
+<li><a href="#43">4.3 模型</a></li>
+<li><a href="#44">4.4 协议批次</a></li>
+<li><a href="#45">4.5 指标与运行策略</a></li>
+</ul>
+</li>
+<li><a href="#5">5 结果</a><ul>
+<li><a href="#51">5.1 主对比</a></li>
+<li><a href="#52">5.2 资源分配行为</a></li>
+<li><a href="#53">5.3 发现</a></li>
+<li><a href="#54">5.4 退化与重复行</a></li>
+<li><a href="#55">5.5 冻结协议之外的探索性研究</a></li>
+</ul>
+</li>
+<li><a href="#6">6 讨论</a><ul>
+<li><a href="#61">6.1 零样本实验确立了什么</a></li>
+<li><a href="#62">6.2 为什么基线很强，以及为什么指标不一致</a></li>
+<li><a href="#63">6.3 评测设计教训</a></li>
+<li><a href="#64">6.4 正在做的工作与展望：风格、局部编辑与生成</a></li>
+<li><a href="#65">6.5 路线图：从零样本探测到可验证奖励训练</a></li>
+<li><a href="#66">6.6 画家类比：适用范围与局限</a></li>
+<li><a href="#67">6.7 局限</a></li>
+</ul>
+</li>
+<li><a href="#7">7 可复现性与更广泛影响</a></li>
+<li><a href="#8">8 结论</a></li>
+<li><a href="#_6">致谢与写作声明</a></li>
+</ul>
+</div>
+<h2 id="_1">摘要</h2>
+<p>多数图像生成器直接写像素（稠密栅格或 patch token），模型大、编辑贵，也不容易审计。Hydrogen Brush 走另一条路：<strong>语言模型负责分配，确定性引擎负责绘制</strong>。模型读取一个紧凑观测，回答四个 JSON 字段；引擎负责拟合所有基元、花掉载荷预算并渲染图像。系统开源（Apache-2.0），建立在四个想法上：</p>
+<ol>
+<li>信息分阶段降维：像素矩阵 → Scene IR → 4×4 误差网格的 64 个标量（或两张缩略图）→ 四字段决策；</li>
+<li>模型与引擎的边界明确且被审计：非法区域被拒绝并记录，请求预算与实际预算都会保留；</li>
+<li>执行器闭合一个硬字节预算：约 165 KiB gzip（171,008 字节），在冻结的约 95 KB 初始场景之后，把剩余预算分给局部几何和稀疏 DCT 残差；</li>
+<li>每一轮都在全新上下文中运行，所有状态保存在 Scene IR 文件、checkpoint 和日志里。</li>
+</ol>
+<p>同一引擎还能用 <code>libmypaint</code> 物理笔刷逐笔作画，并导出可在 Krita、MyPaint 或 GIMP 中编辑的分层 OpenRaster（<code>.ora</code>）文件。由 JSON 驱动的风格转绘和基于 tag 的局部编辑作为在建能力见 6.4 节；冻结协议之外的探索性引擎研究（六类照片题材、暗部感知编码、一张银河照片与仍在开发中的 Style-JSON 效果展示）见 5.5 节。</p>
+<p>在两张真实照片上的零样本基准中，本地 4B、9B 模型与云端 VLM 同非 LLM 分配器比较。当前协议批次 <code>m381b</code> 中，16 次模型运行有 4 次在 MAE 上击败使用参考图调参的 A2-sweep 基线，没有一次能同时在 MAE 与 SSIM 上击败它；较早批次 <code>m381</code> 为 6/16 和 3/16，多个排名发生反转。不过，本地 4B 纯文本模型用 223–256 个输出 token 就能跑完整个闭环，并在肖像上达到与调参 DCT 基线相同的 MAE 区间（1.66–1.76 对 1.74–1.75）。每个计划都可审计、可确定性重放，因此适合作为可验证奖励训练的候选环境。代码、数据集和全部 92 条日志运行均已公开。</p>
+<figure class="fig" id="fig1"><img src="figures/teaser_loop.png" alt="图 1" loading="lazy"><figcaption><p><strong>图 1（闭环一瞥）</strong>：基准闭环的一个零样本轮次，取自运行 <code>m381b_V0_4B_L3_OutdoorPortrait_r01</code>。4B 纯文本模型以 V0 模式运行，只看到误差统计而没有看到照片；三个 ROI 框是为了说明它选了什么而画在参考图上的。它全部的动作就是中间的 JSON 对象（诊断文本有删节）。执行器在框内拟合几何，把剩余字节花在稀疏 DCT 残差上，渲染出右图。这只是单次运行，不是优越性主张：它的 MAE 1.7610 比该场景上用参考图调参的 A2-sweep 基线高 0.0162。</p></figcaption></figure>
+<h2 id="1">1 引言</h2>
+<p>现代图像生成主要由直接合成像素或稠密 patch token 的模型主导。它们表达力强，但输出通常是平面栅格：没有笔触历史、没有可编辑图层，也没有一份明确而紧凑的“制作程序”。编辑往往需要重新条件化一个大模型，而不是修改一小块可解释的状态。</p>
+<p>我们换一种拆法：语言模型只做它擅长的部分——读紧凑结构摘要、写结构化文本——所有连续计算交给一个可运行、可检查、可重放的引擎。矢量图形工作已经表明，图像可以写成紧凑的曲线或基元集合；分层生成工作也主张输出可编辑图层。智能体研究从另一侧得到同样的结论：会行动、会观察结果并修正的系统，比一次性生成做得更好。Du 等人的工作把这一点带到素描：智能体一次画一个部件，同时看着画面。</p>
+<p>Hydrogen Brush 沿这条线走，但坚持一个具体主张：<strong>图像重建是一个字节预算受限的分配问题</strong>。模型决定预算应该花在哪里、每种表示通道各拿多少；引擎决定如何实现这个分配，并保证字节预算。图 1 展示了一个完整轮次：观测、四字段回答与渲染结果。同一引擎还驱动一条基于 <code>libmypaint</code> 与宣纸水墨物理的物理绘画流水线，并写出人类画师可以接手的分层 <code>.ora</code> 文件。</p>
+<h3 id="_2">设计直觉：画家的工作流</h3>
+<p>画家不是逐像素作画。他眯起眼看大关系；把有限的注意力和时间放在少数焦点区域；靠训练出来的笔触手感，而不是手算坐标；画布本身就是记忆——退后一步，把当前画面和参考比较，再决定下一笔；画完的图层可以交给另一位画师。每个习惯在这里都有对应机制：眯眼对应 4×4 误差网格或缩略图；注意力分配对应 ROI 优先级与几何/DCT 预算占比；手感对应确定性求解器与物理笔刷引擎；退后一步对应上下文释放与场景状态外置；交接对应双向 <code>.ora</code> 图层。这是设计直觉，不是认知主张；第 6.6 节说明这个类比在哪里失效。</p>
+<h3 id="_3">四大支柱</h3>
+<ol>
+<li><strong>信息降维。</strong> 图像被缩减三次：先变成结构化 Scene IR；再变成紧凑观测（64 个网格标量或两张图）；最后变成四字段决策：<code>diagnosis</code>、<code>geometry_share</code>、<code>dct_quant_step</code> 和最多 3 个 ROI 框。4B 纯文本模型从不看像素，也不写像素。</li>
+<li><strong>责任边界与审计。</strong> 模型只做语义诊断和资源分配。坐标变换、基元拟合、剪枝重分配、gzip 校准、DCT 系数搜索和渲染全部由确定性代码完成。计划要经过校验：格式错误、越界或退化的 ROI 会被明确拒绝并记录原因；请求值和实际值都会保存，以便检查保真度。</li>
+<li><strong>预算分配闭环。</strong> 场景必须装进 171,008 字节的 gzip 预算。从冻结的约 95 KB 初始场景出发，模型的 <code>geometry_share</code> 把剩余字节分给局部几何基元与全局稀疏 DCT 残差；ROI 优先级再切分几何份额；执行器在闭合回路里校准拟合规模，并二分搜索 DCT 系数数量来填满预算。</li>
+<li><strong>上下文释放。</strong> 每次模型调用都是单轮无状态调用：只发送当前最小观测，丢弃对话历史。真正重要的状态存在磁盘上（Scene IR JSON、checkpoint、<code>.ora</code>、运行日志），需要时再投影出来（例如通过省 token 的语义区域摘要）。每轮上下文成本不随轮数增长。</li>
+</ol>
+<h3 id="_4">贡献</h3>
+<ul>
+<li><strong>架构与系统。</strong> 一个开源引擎，包含：确定性多基元 Scene IR（亚像素曲线、渐变网格、各向异性高斯 splat、脊线追踪纤维、程序纹理、稀疏 DCT 场）；混合式“Art Director”接口（模型分配资源，执行器在明确字节预算下实现）；物理笔刷层（湿画取色、表面浮雕、试笔/撤销、双向 <code>.ora</code> 导出）。</li>
+<li><strong>降维与有界上下文。</strong> 形式化“图像 → 表示 → 观测 → 决策”的降维；记录外置状态的无状态循环；描述使每次分配可核查的校验与审计记录。</li>
+<li><strong>基准协议与非 LLM 分配器。</strong> 一个可复现、预算匹配的 JSON 原生图像智能体基准：两张真实照片、约 165 KiB gzip 载荷预算、作为非 LLM 分配策略的零 AI 基线（纯 DCT 的 A2、用参考图调参的 A2-sweep、固定启发式 A3）、三种观测模式（V0/V1/V2）、四类模型、确定性指标与逐运行溯源。全部 92 条日志运行公开，论文每行表格都对应一个运行 ID。</li>
+<li><strong>零样本证据。</strong> 两个协议批次表明零样本排名不稳定：当前批次 <code>m381b</code> 中 4/16 次运行 MAE 胜 A2-sweep，0/16 同时胜 MAE 与 SSIM；<code>m381</code> 中 6/16 胜 MAE，3/16 两项皆胜。多个排名在批次间翻转，单格差距小于批次间波动。在这个样本量下，零样本 LLM 规划并未被证明能击败调参后的 DCT 编解码器。</li>
+<li><strong>运行成本与执行保真。</strong> 本地 4B 纯文本模型用 223–256 个输出 token 跑完 JSON→引擎闭环，并在肖像上落在与调参 DCT 基线相同的 MAE 区间；执行器遵守字节预算（<code>m381b</code> 中利用率 98.5%–99.9%），并忠实跟踪请求的几何占比；渲染器具有确定性，重评成本低。</li>
+</ul>
+<h3 id="_5">证据披露</h3>
+<p>基准规模很小：两张照片，每个单元格一次运行。我们把它定位为协议与基线记录，而不是 state-of-the-art 结果。第 5 节与第 6.7 节给出完整数字、批次定义、局限，包括公开排行榜中的退化行。</p>
+<h2 id="2">2 相关工作</h2>
+<p><strong>结构化与矢量图像合成。</strong> Sketch-RNN 把绘图建模为笔触序列。可微矢量栅格化让曲线和形状可以通过梯度拟合。Im2Vec 在无矢量监督下合成矢量图形；VectorFusion 把像素扩散模型蒸馏成 SVG；StarVector 用视觉语言模型从图像和文本生成 SVG 代码。这些工作训练模型直接输出或优化矢量基元。Hydrogen Brush 有两处不同：表示是异构 Scene IR，既包含栅格友好基元（高斯 splat、稀疏 DCT）也包含矢量基元，并在明确字节预算下确定性执行；语言模型只输出一个小规划决策，局部拟合由确定性引擎完成。模型的行动空间因此很小、可解释。</p>
+<p><strong>分层、可编辑生成与绘画工具。</strong> LayerDiffusion 探索扩散模型的分层图像生成。另一方面，MyPaint 及其 <code>libmypaint</code> 笔刷引擎提供物理笔触动力学，OpenRaster 规范提供了可在 Krita、MyPaint、GIMP 中编辑的分层交换格式。我们建立在开源组件之上：物理笔刷层通过 C 桥封装 <code>libmypaint</code>，加入水墨纸面物理与赛璐珞防穿模，并与人类画师双向交换 <code>.ora</code> 工程。不过本文重点是 Scene IR 基准；绘画层作为系统的一部分描述，并作定性展示。</p>
+<p><strong>带迭代反馈与工具使用的智能体。</strong> ReAct、Toolformer、Voyager 确立了“行动—观察环境—改进行为”的语言智能体。Self-Refine 与 Reflexion 用文本自反馈迭代改进输出。Du 等人最接近我们的动机：一次画一个部件、使用视觉反馈的素描智能体。Hydrogen Brush 共享迭代视觉反馈精神，但仪器化方式不同：每个动作都是紧凑 JSON 记录，每次渲染都是确定性的，每个指标都精确计算，每一轮都在全新上下文中针对外置状态运行，因此可以与无 AI 的编解码器和启发式基线做纯定量比较。</p>
+<p><strong>可验证奖励与多模态模型。</strong> 后训练流水线越来越依赖偏好数据，以及带可验证奖励的强化学习，例如 DeepSeekMath 的 GRPO 与 DeepSeek-R1。LLaVA、DeepSeek-VL2 与 Qwen3 系列提供了我们评估的多模态骨干。我们的路线图（6.5 节）提出把确定性渲染器当作这类训练的奖励 oracle，但本文只评估现成的零样本模型。</p>
+<p><strong>编解码基线。</strong> 零 AI 基线 A2 是基于 DCT 的图像编解码器，受与 Scene IR 场景相同的 gzip 载荷预算约束。全篇使用标准图像质量指标（像素空间 MAE 与 SSIM）；端到端学习压缩与神经 tokenizer 不在本文范围，留作未来基线。</p>
+<h2 id="3-llm">3 混合架构：LLM 作为资源分配器，确定性引擎作为执行器</h2>
+<h3 id="31">3.1 总览与设计需求</h3>
+<p>Hydrogen Brush 围绕五项需求构建：（1）紧凑、结构化的图像状态，模型和渲染器都能读写、编辑；（2）确定性、分辨率无关的渲染，同一场景和随机种子下逐位可复现；（3）显式字节计量，载荷的 gzip 大小可测、可约束；（4）可通过标准 <code>.ora</code> 文件得到可编辑分层输出；（5）重建之外的物理笔刷模式。</p>
+<p>由此得到的架构是混合式的（图 2）。模型扮演 Art Director：接收紧凑观测，输出小 JSON 计划。确定性执行器负责其他一切：坐标归一化、区域拟合、字节校准、稀疏 DCT 残差拟合与渲染。一次基准运行分三步：引擎构建共享初始画布并与参考比较，得到 4×4 区域误差网格和汇总统计；模型回答 JSON 决策；执行器在共享预算下渲染最终图像。</p>
+<figure class="fig" id="fig2"><img src="figures/architecture.png" alt="图 2" loading="lazy"><figcaption><p><strong>图 2（系统架构）</strong>：模型只负责语义诊断与资源分配；引擎负责每一个坐标、每一个字节和最终渲染。</p></figcaption></figure>
+<ul>
+<li>观测 $o$：V0 是 4×4 区域误差网格（64 个标量）；V1 是参考图与当前渲染；V2 是两者。</li>
+<li>语言模型（Art Director）：读 $o$，写计划 $a$——<code>diagnosis</code>、<code>geometry_share</code>、<code>dct_quant_step</code> 和最多 3 个 ROI 框；不写像素、不写坐标、不写字节数。观测只有 64 个数，4B 纯文本模型 223–256 个 token 就能给出完整计划。</li>
+<li>已校验的计划进入确定性执行器，按五步执行：（1）校验与审计——拒绝并记录格式错误、越界或退化的 ROI，裁剪标量字段，保留请求值与实际值；（2）ROI 几何——按优先级切分几何份额，在每个被接受的框内拟合自适应网格与各向异性高斯；（3）gzip 校准——测量实际 gzip 增量并重估基元数量，最多两次、容差 ±15%；（4）DCT 残差——二分搜索系数数量，最多七次迭代，直到载荷达到 B 的 98.5%；（5）渲染与评分——无损 PNG、场景 JSON、MAE、SSIM、gzip 字节、token 数与审计记录。</li>
+<li>硬预算 B = 167 × 1024 = 171,008 字节 gzip，其中冻结初始场景占约 95 KB；第 2–4 步写入同一个序列化场景，每一步之后都相对 B 重新计量。</li>
+<li>外置状态：Scene IR JSON、会话 checkpoint、分层 <code>.ora</code> 工程与运行日志。下一轮把这份状态重新投影成新的紧凑观测，对话历史被丢弃（图中左侧虚线即上下文释放回路）。</li>
+</ul>
+<h3 id="32">3.2 信息降维</h3>
+<p>流水线分三个阶段降维（表 1）。记参考图像为 $x \in [0,255]^{H\times W\times 3}$。引擎持有 Scene IR 状态 $r=\Phi(x)$，其 gzip 大小永远不超过 $B$。模型不直接消费 $x$，而是消费低维观测 $o=\Psi(r,x)$：要么是 4×4 区域统计网格（16 个格子，每格含边界框、MAE、边缘 MAE、高频残差），要么是两张图（参考图与当前渲染）。由此产生决策 $a=\pi_\theta(o)$：自由文本 <code>diagnosis</code>（保留作人类可读理由，不参与执行）、标量 <code>geometry_share</code>、标量 <code>dct_quant_step</code>，以及最多 3 个带优先级和用途的 ROI 框。执行器再确定性地算出细化状态 $r'=E(r,a;x,B)$。</p>
+<p><strong>表 1 三层信息降维</strong></p>
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>原始形态</th>
+<th>模型/执行器使用的降维形态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>表示</td>
+<td>$H\times W\times 3$ 像素图（如 427×640×3 ≈ 8.2×10⁵ 个值）</td>
+<td>Scene IR：渐变网格、高斯 splat、纤维、纹理与稀疏 DCT；序列化 JSON，gzip 预算 B=171,008 B；冻结初始场景约 95 KB</td>
+</tr>
+<tr>
+<td>观测</td>
+<td>完整参考图与当前渲染</td>
+<td>V0：4×4 网格的（bbox, MAE, 边缘 MAE, 高频残差）= 64 个标量；V1：两张图；V2：两张图 + 网格</td>
+</tr>
+<tr>
+<td>决策</td>
+<td>成千上万个基元的坐标</td>
+<td>四个字段：<code>diagnosis</code>（文本）、<code>geometry_share</code>、<code>dct_quant_step</code>、≤3 个 ROI（含 <code>bbox</code>、<code>priority</code>、<code>purpose</code>）</td>
+</tr>
+</tbody>
+</table>
+<p>正因为观测这么小，4B 纯文本模型才能参与：它读 64 个数，写 223–256 个输出 token 就能给出完整计划（第 5 节）。自由文本 <code>diagnosis</code> 只为可解释性保留，不影响执行；所有实际控制都走三个数值字段和 ROI 列表。</p>
+<h3 id="33">3.3 责任边界、计划校验与审计</h3>
+<p>表 2 给出分工。模型负责语义诊断、空间分配（哪些区域重要，用 ROI 和优先级表示）、模态分配（剩余预算中局部几何与全局 DCT 残差各占多少，用 <code>geometry_share</code> 表示）与码率控制（残差量化质量，用 <code>dct_quant_step</code> 表示）。它从不输出基元参数、拟合形状的坐标、像素值或原始字节大小。引擎承担全部连续计算和每一个字节。</p>
+<p><strong>表 2 语言模型与确定性引擎的责任边界</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>LLM（Art Director）</th>
+<th>确定性引擎（执行器/渲染器）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输入</td>
+<td>观测（网格或图像）、协议与 JSON schema</td>
+<td>参考 RGB、当前 base、字节预算 B、已校验计划</td>
+</tr>
+<tr>
+<td>输出</td>
+<td>JSON 计划：diagnosis、几何占比、量化步长、≤3 个 ROI</td>
+<td>Scene IR 节点、渲染 PNG、gzip 字节数、MAE/SSIM 与审计记录</td>
+</tr>
+<tr>
+<td>职责</td>
+<td>语义诊断；区域选择与优先级；几何与 DCT 预算占比；量化步长</td>
+<td>像素坐标；ROI 拟合；剪枝与重分配；gzip 校准；DCT 系数搜索；渲染</td>
+</tr>
+<tr>
+<td>明确不做</td>
+<td>写基元参数或坐标；生成像素；直接控制文件大小</td>
+<td>语义判断；风格决策；渲染时调用模型</td>
+</tr>
+<tr>
+<td>失败处理</td>
+<td>格式错误/越界/退化的 ROI 被拒绝并记录；标量字段裁剪到安全窗</td>
+<td>预算耗尽或系数饱和即停；记录请求值与实际值</td>
+</tr>
+</tbody>
+</table>
+<p><strong>计划 schema 与校验。</strong> 提示词要求：简短 <code>diagnosis</code>；<code>geometry_share</code> 在 [0.0, 0.7]（占剩余预算的比例）；<code>dct_quant_step</code> 在 [1.5, 3.0]；最多 3 个 ROI 框 <code>[x0,y0,x1,y1]</code>，归一化到 [0,1]（原点左上，xyxy），每个带 [0.1,1.0] 的优先级和 <code>structure</code>/<code>edge</code>/<code>texture</code> 之一的用途。执行器随后应用安全窗：<code>geometry_share</code> 裁剪到 [0, 0.85]，<code>dct_quant_step</code> 裁剪到 [1.5, 3.5]，优先级下限 0.05；请求值与实际值都会记录。下面是一个示意计划，不是逐字日志输出：</p>
+<pre><code class="language-json">{
+  &quot;diagnosis&quot;: &quot;Facial features and hair edges show high residual error;
+                background is smooth&quot;,
+  &quot;geometry_share&quot;: 0.25,
+  &quot;dct_quant_step&quot;: 2.2,
+  &quot;rois&quot;: [{&quot;bbox&quot;: [0.32, 0.18, 0.65, 0.52],
+            &quot;priority&quot;: 1.0, &quot;purpose&quot;: &quot;eyes_face&quot;}]
+}
+</code></pre>
+<p><strong>严格校验与审计。</strong> ROI 几何严格校验，从不静默裁剪。以下情况会拒绝该 ROI 并记录原因：<code>bbox</code> 不是四个数的列表；任一坐标在 [0,1] 之外；宽或高 ≤ 0.03（退化）；提供的 ROI 超过 3 个（多余部分计入请求数并记为拒绝）。审计记录保存 <code>roi_requested</code>、<code>roi_accepted</code>、<code>roi_rejected</code>、<code>rejection_reasons</code>、schema 有效性标志和清洗后的计划。这样模型失败会留在记录里，而不会被自动修复掩盖。</p>
+<p><strong>观测模式。</strong> V0 是盲文本模式：模型只看文本误差统计，不看图像，决定优先哪里。V1 提供参考图与当前渲染。V2 再额外提供 4×4 误差网格。三种模式用来检验视觉反馈是否帮助写 JSON 的智能体；第 5 节表明，在这个小样本里其效果并非单调。</p>
+<h3 id="34-scene-ir">3.4 Scene IR 基元与确定性解码</h3>
+<p>场景保存为紧凑 JSON：画布尺寸、模式（<code>photo</code> 或绘画会话）和有序节点列表。坐标归一化到 [0,1]。表 3 汇总基元类型。</p>
+<p><strong>表 3 Scene IR 基元及其作用</strong>（给定节点参数和存储的随机种子，渲染是确定性的）</p>
+<table>
+<thead>
+<tr>
+<th>基元</th>
+<th>表示与渲染</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>curve</code></td>
+<td>解析 SDF 笔触渲染；可变亚像素宽度（&lt;1 px）、不透明度与羽化</td>
+<td>清晰轮廓、头发、眼镜、线条</td>
+</tr>
+<tr>
+<td><code>gradient_mesh</code></td>
+<td>Scatter 模式（薄板样条插值 + 蒙版 + 羽化）、Coons 面片（双三次插值）、梯度引导点分配的 Delaunay 自适应网格；闭式联合顶点颜色求解</td>
+<td>低频结构、底层、平滑明暗</td>
+</tr>
+<tr>
+<td><code>gaussian_splat</code></td>
+<td>各向异性 2D 高斯，顺序 alpha 合成；贪心残差拟合 + 闭式 L2 颜色 + 局部细化</td>
+<td>中高频残差、面部细节</td>
+</tr>
+<tr>
+<td><code>fiber_trace</code></td>
+<td>对发丝结构做 Hessian 脊线追踪，局部 L2 增益接受</td>
+<td>丝状纹理（头发、胡须、纤维）</td>
+</tr>
+<tr>
+<td><code>texture_field</code></td>
+<td>多尺度带种子微颗粒</td>
+<td>细表面纹理</td>
+</tr>
+<tr>
+<td><code>frequency_field</code></td>
+<td>50% Hann 重叠窗上的稀疏 DCT 系数、连续余弦基、线性光编码</td>
+<td>字节预算下的全局残差编码</td>
+</tr>
+</tbody>
+</table>
+<p>两个求解组件支撑重建：<strong>联合颜色求解器</strong>在 splat 栈诱导的可见性权重下闭式求解顶点颜色；<strong>低贡献剪枝与重分配</strong>移除影响小的基元并把预算重新花掉。作为容量检查（不是 LLM 结果）：536×674 肖像、5,000 个基元预算下，自适应网格 + 高斯基线达到 MAE 6.524 / SSIM 0.8331；联合颜色求解降到 3.668 / 0.8793；剪枝重分配达到 3.428 / 0.8907，纯 NumPy/OpenCV 计算耗时 40.91 s。12,000 个几何基元加稀疏 DCT 场（gzip 167.3 KiB）时达到 MAE 2.370 / SSIM 0.9354，重放耗时 0.52 s。4 倍分辨率渲染再下采样回 1 倍，与原生 1 倍渲染相差 MAE 0.1191。一个小场景（例如 24 点额头网格）序列化后约 1 kB，说明格式之紧凑。</p>
+<h3 id="35">3.5 预算受限的资源分配闭环</h3>
+<p>本节详述执行器拿到已校验计划后做什么；所有量取自批次 <code>m381b</code> 的协议实现。</p>
+<p><strong>硬预算与冻结初始场景。</strong> 每次运行的最终 Scene IR 必须序列化到最多 B = 167 × 1024 = 171,008 字节 gzip（约 165 KiB 或 169 kB）。所有运行从共享的冻结初始场景出发，其 JSON 约 95 KB gzip，留给计划的余量为 B_rem = B − |gz(init)|。</p>
+<p><strong>双通道分配。</strong> 若计划含 ROI 且 <code>geometry_share</code> s &gt; 0，几何通道获得 ⌊s·B_rem⌋ 字节，用于请求框内的区域拟合；B_rem 的其余部分留给全局 DCT 残差。几何份额按优先级比例分给被接受的 ROI；目标低于 800 字节的 ROI 跳过。每个 ROI 的初始基元预算估计为 clip(round(target/14.5), 150, 3500)，传给确定性混合区域优化器（自适应梯度网格 + 各向异性高斯 splat + 剪枝重分配）。执行器随后测量实际 gzip 增量，用实测的“每基元字节数”重估基元预算，最多校准两次，容差为目标字节的 ±15%。所有 ROI 渲染进场景后，剩余预算由全局稀疏 DCT 残差填充：用 <code>fit_frequency_field</code>（Hann 重叠窗和计划的 <code>dct_quant_step</code>），系数数量由最多 7 次迭代的二分搜索确定，直到序列化载荷达到 B 的 98.5%，或系数数量饱和为止。</p>
+<figure class="fig" id="fig3"><img src="figures/workflow.png" alt="图 3" loading="lazy"><figcaption><p><strong>图 3（执行器的字节分配流程）</strong>：一次运行中，只有“双通道切分”这一步由模型决定；其下的每个回路都是确定性且有界的，正是这些闭环步骤把实际载荷压在共享预算之内。</p></figcaption></figure>
+<ul>
+<li>冻结初始场景：所有运行共享，约 95 KB gzip；余量 B_rem = B − |gz(init)| 才是计划可分配的部分。</li>
+<li>双通道切分：几何通道获得 ⌊s·B_rem⌋（s 为 <code>geometry_share</code>），其余留给全局 DCT 残差。</li>
+<li>ROI 拟合：优先级切分几何份额；低于 800 字节的 ROI 跳过；每个 ROI 150–3500 个基元，按 target/14.5 估计。回路：测量 gzip 增量并重估，最多两次、容差 ±15%。</li>
+<li>DCT 残差：<code>fit_frequency_field</code>（Hann 重叠窗 + 计划的量化步长），系数数量由二分搜索确定。回路：迭代到 B 的 98.5% 或系数饱和，最多七次。</li>
+<li>输出：场景 JSON、无损 PNG、MAE、SSIM、gzip 字节、token 数与审计记录（请求值与实际值）。</li>
+</ul>
+<p><strong>分配审计。</strong> 每次运行记录 <code>geometry_share_requested</code>、<code>geometry_share_actual</code>、DCT 系数数量、最终 gzip 字节、预算利用率百分比，以及计划保真度 1 − |s_req − s_act|。在两个报告批次的 38 条规范运行（基线与模型运行）中，实际 gzip 载荷为 164.52–166.86 KiB（约 165 KiB / 169 kB），说明执行器紧贴共享预算。<code>m381b</code> 的 16 次模型运行中，利用率为 98.52%–99.92%，请求与实际几何占比最大相差 0.06（保真度 ≥ 0.94），DCT 系数数量为 5,165–12,178；完整审计见表 6。</p>
+<h3 id="36">3.6 上下文释放与确定性重放</h3>
+<p>第四次降维发生在轮次之间而非单次之内：<strong>上下文释放</strong>。每次模型调用都是全新的单轮提示，只含当前最小观测（网格统计和/或两张图）与协议。上一轮的文本、诊断、ROI 列表和推理不会带入下一次调用；基准脚本本来就是这样，每次运行只发一次无状态补全。真正重要的状态在磁盘上：Scene IR JSON、会话 checkpoint、分层 <code>.ora</code> 工程与运行日志。后续轮次需要“记忆”时，把状态重新投影成新的紧凑观测，而不是回放聊天历史；在多步绘画会话中，语义区域摘要按 tag 对基元分组，用省 token 的形式给出计数、类型、边界框与平均颜色。</p>
+<p>因此上下文是有界的：单轮 token 成本不随轮数增长，小模型因而能参与长流程。错误也不会跨轮累积：一轮里错误的诊断或格式错误的 ROI 不会变成下一轮自信的“事实”。最后，每一轮都是独立、可重放的样本。配合确定性渲染，同一计划复现同一图像、指标和字节数（重放 0.52 s；4×→1× 一致性 MAE 0.1191；见 3.4 节），轨迹由外部状态链定义，而不是由不透明的对话缓冲定义。这个性质尚未做实验消融；我们把它作为架构承诺以及训练基础（6.5 节）。</p>
+<h3 id="37">3.7 物理绘画层与人机接力</h3>
+<p>用于绘画时，引擎通过小型 C 桥封装 <code>libmypaint</code> 笔刷引擎。支持七种油画技法（带湿画取色与表面浮雕法线）、宣纸水墨物理模块（洇墨与飞白分叉），以及赛璐珞防穿模模式（高光处线稿 alpha 衰减到 18%，头发/眉毛重叠处衰减到 42%）。核心想法之一是<strong>竞争性试笔</strong>：薄罩染和厚高光先在同一张起始画布上各试一次，再决定保留哪个，另一个可用 <code>undo</code> 回滚。每个会话导出分层 <code>project.ora</code>，人类画师可在 Krita、MyPaint 或 GIMP 中编辑后交还智能体继续，同时导出 <code>timelapse.mp4</code>。四幅展示作品见图 4；原图在仓库的 <code>docs/showcase/</code> 下，莫奈研究保存阶段的 18 秒回放见 <a href="https://covid-19godie.github.io/hydrogen-brush/study.mp4">https://covid-19godie.github.io/hydrogen-brush/study.mp4</a> 。</p>
+<figure class="fig" id="fig4"><img src="figures/painting_layer.png" alt="图 4" loading="lazy"><figcaption><p><strong>图 4（物理绘画层展示）</strong>：物理绘画层的四幅展示作品：宣纸水墨（<code>chinese_ink</code>）、彩铅叠色（<code>colored_pencil</code>）、赛璐珞防穿模（<code>cel_shading</code>）与没骨水彩（<code>boneless_watercolor</code>）。原图地址：<a href="https://github.com/COVID-19godie/hydrogen-brush-public/tree/main/docs/showcase">https://github.com/COVID-19godie/hydrogen-brush-public/tree/main/docs/showcase</a> 。仅为效果展示，不是基准结果。</p></figcaption></figure>
+<p>莫奈研究是在这一层上做的第一个实验。语言模型调用笔刷引擎临摹一张参考画；每个阶段结束后，一个确定性的打分机制会报告画面哪里偏离了参考——颜色误差、轮廓与边缘吻合度、局部对比度与笔触方向统计——模型据此决定哪里重画、哪些候选笔触保留、哪些回滚。这个分数只作为参考信号，不做艺术评判。在 724×900 画布上（图 5），保存阶段的平均绝对 RGB 误差从 15.747 降到 6.778，边缘 F1 从 11.45% 升到 83.63%。这项研究用来说明绘画层；它不属于第 4 节的零样本基准，也不应被当作比较性主张。</p>
+<figure class="fig" id="fig5"><img src="figures/monet_study.png" alt="图 5" loading="lazy"><figcaption><p><strong>图 5（莫奈临摹研究）</strong>：最初的 LLM 驱动笔刷研究：莫奈《撑阳伞的女人》笔触临摹的三个保存阶段（参考图来自美国国家美术馆开放获取资源）。每个阶段后把确定性的误差分数反馈给模型，告诉它画面哪里画得不对；这只是参考信号，不是艺术评判。保存阶段间 RGB 误差从 15.747 降到 6.778，边缘 F1 从 11.45% 升到 83.63%。单次研究，不属于零样本基准。</p></figcaption></figure>
+<h2 id="4">4 基准设计</h2>
+<h3 id="41">4.1 场景与预算</h3>
+<p>基准使用仓库中两张真实照片：
+- <code>OutdoorPortrait</code>：户外半身肖像；分析画布 427×640（参考图 720×1080）。
+- <code>CityStreet</code>：建筑细节丰富、高频密集的街道场景；分析画布 640×394（参考图 720×443）。</p>
+<p>每次运行允许相同的 gzip 载荷预算 B = 171,008 字节（约 165 KiB），用于序列化 Scene IR（几何 + 稀疏 DCT 系数）。所有模型运行都是<strong>零样本</strong>：没有任何模型在 Scene IR JSON 上训练或微调过。</p>
+<h3 id="42-llm-ai">4.2 作为非 LLM 分配策略的零 AI 基线</h3>
+<p>非 AI 基线可以看作“不做 LLM、但做同样决策”的分配策略：
+- <strong>A2</strong>（批次 <code>m381</code>）：默认量化步长的纯数学 DCT 编解码器；实际把全部余额花在全局残差通道（不做 ROI 分配）。
+- <strong>A2-sweep</strong>（批次 <code>m381b</code>）：同样的 DCT 续写，但量化步长用参考照片逐图选择（OutdoorPortrait 用 q=2.2，CityStreet 用 q=2.5）。这种逐图选择使 A2-sweep 成为刻意加强的调参基线：任何声称的“AI 增益”必须越过一个已经看过参考图的横杆。
+- <strong>A3</strong>（批次 <code>m381b</code>）：固定启发式分配器，切换非零几何占比（约 20%，实际 20.9%–21.3%），从误差图自动选三个误差最高的 ROI 框，其余给 DCT。A3 不用模型、不用 token、没有学习权重；它检验模型能否超过简单的误差驱动启发式分配。</p>
+<p>在 <code>m381b</code> 中，A3 的 OutdoorPortrait 为 MAE 1.7497 / SSIM 0.9703，CityStreet 为 10.0171 / 0.7759，贴近调参后的 A2-sweep。</p>
+<h3 id="43">4.3 模型</h3>
+<ul>
+<li><strong>4B</strong>（纯文本）：<code>Qwen3-4B-Instruct-2507-4bit</code>，本地 MLX 4 比特量化；仅 V0。</li>
+<li><strong>9B-T</strong>（纯文本）：<code>Qwen3.5-9B</code> MLX 4 比特；仅 V0。</li>
+<li><strong>9B-V</strong>（视觉语言）：<code>Qwythos-9B-v2-OptiQ-4bit</code>，无思考模式；V0/V1/V2。</li>
+<li><strong>M3.1</strong>（云端视觉语言）：<code>MiniMax-M3.1-Flash</code>；V0/V1/V2。</li>
+</ul>
+<h3 id="44">4.4 协议批次</h3>
+<p>排行榜包含两个评估批次，协议与基线定义不同，因此分开报告：
+- <strong><code>m381</code></strong>（较早批次）：默认 A2 基线；在坐标协议与校准修复之前运行；提示词带 0.2 示例锚点。
+- <strong><code>m381b</code></strong>（当前协议批次）：显式 [0,1] 坐标协议、闭环 gzip 校准、移除先前的 0.2 示例锚点，并使用 A2-sweep 与 A3 基线。</p>
+<p>每个批次包含 16 次规范模型运行（8 种模型/模式 × 2 场景）加上基线。数字只在批次<strong>内</strong>可比。公开的 <code>benchmarks/leaderboard.json</code> 共 92 条日志运行；这里的规范子集排除较早的 <code>m36</code> 初步运行与辅助诊断。规范模型运行 ID 形如 <code>{batch}_{level}_{commander}_L3_{scene}_r01</code>，level 为 V0/V1/V2，commander 为 4B/9B-T/9B-V/M3.1；基线为 <code>m381_A2_{scene}_r01</code>、<code>m381b_A2sweep_{scene}</code>、<code>m381b_A3_{scene}</code>。</p>
+<h3 id="45">4.5 指标与运行策略</h3>
+<p>对参考照片报告两个标准指标：MAE（0–255 尺度的逐像素 RGB 平均绝对误差，越低越好）与 SSIM（0–1，越高越好）。排行榜还记录边缘 MAE、高频相关性、gzip 字节、token 数、耗时以及 3.5 节的分配审计。每个（模型、模式、场景）单元格一次运行（<code>repeat_idx=1</code>）；没有重复种子、误差棒或留出场景。</p>
+<p><strong>Token 口径。</strong> 不同后端的 token 记录方式不同，行与行之间不能严格比较。本地 MLX 运行（4B、9B-T）只记录补全 token（生成 JSON 的 token 数）。9B-V 与 M3.1 后端记录 API usage 总量，可能包含提示词与图像 token。我们按日志原样报告，只在后端口径明确时下 token 效率结论（尤其是本地 4B 的输出 token 数）。</p>
+<h2 id="5">5 结果</h2>
+<h3 id="51">5.1 主对比</h3>
+<p>表 4 是当前协议批次 <code>m381b</code>（A2-sweep 调参基线），表 5 是较早批次 <code>m381</code>（默认 A2 基线）。两表均逐字复现 <code>benchmarks/leaderboard.json</code> 中的数字，并已程序化交叉核对。图 6 给出 <code>m381b</code> 两场景的五路视觉对比。</p>
+<p>在 <code>m381b</code> 中，启发式分配器 A3 贴近 A2-sweep（1.7497/0.9703 与 10.0171/0.7759）；16 次模型运行中只有 9B-V V2 在 OutdoorPortrait（1.6789/0.9706）两项指标同时超过 A3；CityStreet 上 MAE 低于 A3 的运行（9B-V V0/V2、M3.1 V0/V1/V2）SSIM 都更低。</p>
+<p><strong>表 4 当前协议批次 m381b</strong>（基线 A2-sweep：OutdoorPortrait 1.7448 / 0.9709；CityStreet 9.8947 / 0.7835。A3：OutdoorPortrait 1.7497 / 0.9703；CityStreet 10.0171 / 0.7759。ΔMAE = 模型 − 同批次 A2-sweep，负数为优。所有模型运行均为零样本。）</p>
+<table>
+<thead>
+<tr>
+<th>模型与模式</th>
+<th style="text-align: right;">Portrait MAE</th>
+<th style="text-align: right;">SSIM</th>
+<th style="text-align: right;">ΔMAE</th>
+<th style="text-align: right;">CityStreet MAE</th>
+<th style="text-align: right;">SSIM</th>
+<th style="text-align: right;">ΔMAE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4B V0 (Qwen3-4B)</td>
+<td style="text-align: right;">1.7610</td>
+<td style="text-align: right;">0.9692</td>
+<td style="text-align: right;">+0.0162</td>
+<td style="text-align: right;">10.1956</td>
+<td style="text-align: right;">0.7600</td>
+<td style="text-align: right;">+0.3009</td>
+</tr>
+<tr>
+<td>9B-T V0 (Qwen3.5-9B)</td>
+<td style="text-align: right;">1.7379</td>
+<td style="text-align: right;">0.9700</td>
+<td style="text-align: right;">−0.0069</td>
+<td style="text-align: right;">10.1104</td>
+<td style="text-align: right;">0.7696</td>
+<td style="text-align: right;">+0.2157</td>
+</tr>
+<tr>
+<td>9B-V V0 (Qwythos-9B-v2)</td>
+<td style="text-align: right;">1.7505</td>
+<td style="text-align: right;">0.9696</td>
+<td style="text-align: right;">+0.0057</td>
+<td style="text-align: right;">10.0153</td>
+<td style="text-align: right;">0.7717</td>
+<td style="text-align: right;">+0.1206</td>
+</tr>
+<tr>
+<td>9B-V V1</td>
+<td style="text-align: right;">1.7556</td>
+<td style="text-align: right;">0.9691</td>
+<td style="text-align: right;">+0.0108</td>
+<td style="text-align: right;">10.1420</td>
+<td style="text-align: right;">0.7613</td>
+<td style="text-align: right;">+0.2473</td>
+</tr>
+<tr>
+<td>9B-V V2</td>
+<td style="text-align: right;"><strong>1.6789</strong></td>
+<td style="text-align: right;">0.9706</td>
+<td style="text-align: right;"><strong>−0.0659</strong></td>
+<td style="text-align: right;">10.0080</td>
+<td style="text-align: right;">0.7751</td>
+<td style="text-align: right;">+0.1133</td>
+</tr>
+<tr>
+<td>M3.1 V0 (MiniMax M3.1-Flash)</td>
+<td style="text-align: right;">1.8412</td>
+<td style="text-align: right;">0.9685</td>
+<td style="text-align: right;">+0.0964</td>
+<td style="text-align: right;">9.9620</td>
+<td style="text-align: right;">0.7746</td>
+<td style="text-align: right;">+0.0673</td>
+</tr>
+<tr>
+<td>M3.1 V1</td>
+<td style="text-align: right;">1.7663</td>
+<td style="text-align: right;">0.9704</td>
+<td style="text-align: right;">+0.0215</td>
+<td style="text-align: right;">9.6534</td>
+<td style="text-align: right;">0.7641</td>
+<td style="text-align: right;">−0.2413</td>
+</tr>
+<tr>
+<td>M3.1 V2</td>
+<td style="text-align: right;">1.8233</td>
+<td style="text-align: right;">0.9687</td>
+<td style="text-align: right;">+0.0785</td>
+<td style="text-align: right;"><strong>9.6334</strong></td>
+<td style="text-align: right;">0.7671</td>
+<td style="text-align: right;"><strong>−0.2613</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>表 5 较早批次 m381</strong>（基线 A2：OutdoorPortrait 1.7520 / 0.9706；CityStreet 9.9315 / 0.7818。ΔMAE = 模型 − 同批次基线。协议与基线与表 4 不同，跨批次不可比。）</p>
+<table>
+<thead>
+<tr>
+<th>模型与模式</th>
+<th style="text-align: right;">Portrait MAE</th>
+<th style="text-align: right;">SSIM</th>
+<th style="text-align: right;">ΔMAE</th>
+<th style="text-align: right;">CityStreet MAE</th>
+<th style="text-align: right;">SSIM</th>
+<th style="text-align: right;">ΔMAE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4B V0 (Qwen3-4B)</td>
+<td style="text-align: right;"><strong>1.6633</strong></td>
+<td style="text-align: right;"><strong>0.9711</strong></td>
+<td style="text-align: right;"><strong>−0.0887</strong></td>
+<td style="text-align: right;">9.8589</td>
+<td style="text-align: right;">0.7784</td>
+<td style="text-align: right;">−0.0726</td>
+</tr>
+<tr>
+<td>9B-T V0 (Qwen3.5-9B)</td>
+<td style="text-align: right;">1.7815</td>
+<td style="text-align: right;">0.9702</td>
+<td style="text-align: right;">+0.0295</td>
+<td style="text-align: right;">10.0926</td>
+<td style="text-align: right;">0.7709</td>
+<td style="text-align: right;">+0.1611</td>
+</tr>
+<tr>
+<td>9B-V V0 (Qwythos-9B-v2)</td>
+<td style="text-align: right;">1.7540</td>
+<td style="text-align: right;">0.9706</td>
+<td style="text-align: right;">+0.0020</td>
+<td style="text-align: right;">10.0714</td>
+<td style="text-align: right;">0.7708</td>
+<td style="text-align: right;">+0.1399</td>
+</tr>
+<tr>
+<td>9B-V V1</td>
+<td style="text-align: right;">1.7520</td>
+<td style="text-align: right;">0.9706</td>
+<td style="text-align: right;">+0.0000</td>
+<td style="text-align: right;">9.8947</td>
+<td style="text-align: right;">0.7835</td>
+<td style="text-align: right;">−0.0368</td>
+</tr>
+<tr>
+<td>9B-V V2</td>
+<td style="text-align: right;">1.7825</td>
+<td style="text-align: right;">0.9702</td>
+<td style="text-align: right;">+0.0305</td>
+<td style="text-align: right;">9.9648</td>
+<td style="text-align: right;">0.7756</td>
+<td style="text-align: right;">+0.0333</td>
+</tr>
+<tr>
+<td>M3.1 V0 (MiniMax M3.1-Flash)</td>
+<td style="text-align: right;">1.6657</td>
+<td style="text-align: right;">0.9708</td>
+<td style="text-align: right;">−0.0863</td>
+<td style="text-align: right;">10.0436</td>
+<td style="text-align: right;">0.7611</td>
+<td style="text-align: right;">+0.1121</td>
+</tr>
+<tr>
+<td>M3.1 V1</td>
+<td style="text-align: right;">1.7516</td>
+<td style="text-align: right;">0.9706</td>
+<td style="text-align: right;">−0.0004</td>
+<td style="text-align: right;">9.9317</td>
+<td style="text-align: right;">0.7818</td>
+<td style="text-align: right;">+0.0002</td>
+</tr>
+<tr>
+<td>M3.1 V2</td>
+<td style="text-align: right;">1.7306</td>
+<td style="text-align: right;">0.9704</td>
+<td style="text-align: right;">−0.0214</td>
+<td style="text-align: right;">10.0375</td>
+<td style="text-align: right;">0.7608</td>
+<td style="text-align: right;">+0.1060</td>
+</tr>
+</tbody>
+</table>
+<figure class="fig" id="fig6"><img src="figures/qual_portrait.png" alt="图 6" loading="lazy"><img src="figures/qual_citystreet.png" alt="图 6" loading="lazy"><figcaption><p><strong>图 6（定性对比）</strong>：<code>m381b</code> 五路对比——参考图、A2-sweep 基线、本地 4B 纯文本 V0、本地 9B VLM V2、云端 MiniMax M3.1-Flash。面板数字对应所显示文件的运行结果。在此显示尺度上重建结果很接近；数值差异在正文中分析。</p></figcaption></figure>
+<h3 id="52">5.2 资源分配行为</h3>
+<p>表 6 列出 <code>m381b</code> 全部 16 次模型运行的分配审计。每个计划请求了 3–16 个 ROI；执行器每次都接受 3 个，多余部分审计为拒绝（见 3.3 节）。请求与实际几何占比很接近：最大差 0.06（计划保真度 ≥ 0.94）；DCT 系数 5,165–12,178；预算利用率 98.52%–99.92%，最终 gzip 载荷 168,473–170,869 字节（164.52–166.86 KiB）。</p>
+<p>审计也显示分配器对提示词的跟随程度。本地 4B 模型在 <code>m381b</code>（提示词无示例锚点）两场景都请求 <code>geometry_share</code> 0.60；而在 <code>m381</code>（提示词带 0.2 锚点）两场景记录的几何占比都是 0.20。只有 16 次单次运行，我们不作“请求分配能预测重建质量”的断言；审计是诊断记录，不是拟合出的策略。</p>
+<p><strong>表 6 m381b 的 16 次零样本模型运行资源分配审计</strong>（geo 为请求→实际 <code>geometry_share</code>；ROI 为接受/请求框数；util 为预算利用率。Token 按第 4 节后端口径：本地 MLX 为输出 token，API 后端为 usage 总量。）</p>
+<table>
+<thead>
+<tr>
+<th>模型与模式</th>
+<th>场景</th>
+<th>geo 请求→实际</th>
+<th style="text-align: right;">ROI</th>
+<th style="text-align: right;">DCT 系数</th>
+<th style="text-align: right;">util (%)</th>
+<th style="text-align: right;">tokens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4B V0</td>
+<td>CityStreet</td>
+<td>0.60→0.66</td>
+<td style="text-align: right;">3/4</td>
+<td style="text-align: right;">5,939</td>
+<td style="text-align: right;">99.85</td>
+<td style="text-align: right;">241</td>
+</tr>
+<tr>
+<td>9B-T V0</td>
+<td>CityStreet</td>
+<td>0.45→0.44</td>
+<td style="text-align: right;">3/16</td>
+<td style="text-align: right;">9,657</td>
+<td style="text-align: right;">99.23</td>
+<td style="text-align: right;">701</td>
+</tr>
+<tr>
+<td>9B-V V0</td>
+<td>CityStreet</td>
+<td>0.45→0.45</td>
+<td style="text-align: right;">3/3</td>
+<td style="text-align: right;">9,559</td>
+<td style="text-align: right;">99.44</td>
+<td style="text-align: right;">1,414</td>
+</tr>
+<tr>
+<td>9B-V V1</td>
+<td>CityStreet</td>
+<td>0.62→0.64</td>
+<td style="text-align: right;">3/3</td>
+<td style="text-align: right;">6,297</td>
+<td style="text-align: right;">99.92</td>
+<td style="text-align: right;">1,008</td>
+</tr>
+<tr>
+<td>9B-V V2</td>
+<td>CityStreet</td>
+<td>0.28→0.30</td>
+<td style="text-align: right;">3/6</td>
+<td style="text-align: right;">12,178</td>
+<td style="text-align: right;">98.78</td>
+<td style="text-align: right;">1,972</td>
+</tr>
+<tr>
+<td>M3.1 V0</td>
+<td>CityStreet</td>
+<td>0.35→0.37</td>
+<td style="text-align: right;">3/8</td>
+<td style="text-align: right;">10,900</td>
+<td style="text-align: right;">99.14</td>
+<td style="text-align: right;">2,130</td>
+</tr>
+<tr>
+<td>M3.1 V1</td>
+<td>CityStreet</td>
+<td>0.62→0.66</td>
+<td style="text-align: right;">3/9</td>
+<td style="text-align: right;">5,165</td>
+<td style="text-align: right;">98.61</td>
+<td style="text-align: right;">3,283</td>
+</tr>
+<tr>
+<td>M3.1 V2</td>
+<td>CityStreet</td>
+<td>0.58→0.63</td>
+<td style="text-align: right;">3/13</td>
+<td style="text-align: right;">6,119</td>
+<td style="text-align: right;">99.08</td>
+<td style="text-align: right;">6,741</td>
+</tr>
+<tr>
+<td>4B V0</td>
+<td>OutdoorPortrait</td>
+<td>0.60→0.61</td>
+<td style="text-align: right;">3/3</td>
+<td style="text-align: right;">7,423</td>
+<td style="text-align: right;">99.30</td>
+<td style="text-align: right;">223</td>
+</tr>
+<tr>
+<td>9B-T V0</td>
+<td>OutdoorPortrait</td>
+<td>0.45→0.46</td>
+<td style="text-align: right;">3/5</td>
+<td style="text-align: right;">10,184</td>
+<td style="text-align: right;">99.02</td>
+<td style="text-align: right;">258</td>
+</tr>
+<tr>
+<td>9B-V V0</td>
+<td>OutdoorPortrait</td>
+<td>0.55→0.56</td>
+<td style="text-align: right;">3/8</td>
+<td style="text-align: right;">8,282</td>
+<td style="text-align: right;">99.07</td>
+<td style="text-align: right;">1,949</td>
+</tr>
+<tr>
+<td>9B-V V1</td>
+<td>OutdoorPortrait</td>
+<td>0.62→0.62</td>
+<td style="text-align: right;">3/5</td>
+<td style="text-align: right;">6,725</td>
+<td style="text-align: right;">98.52</td>
+<td style="text-align: right;">1,142</td>
+</tr>
+<tr>
+<td>9B-V V2</td>
+<td>OutdoorPortrait</td>
+<td>0.52→0.54</td>
+<td style="text-align: right;">3/3</td>
+<td style="text-align: right;">8,710</td>
+<td style="text-align: right;">99.18</td>
+<td style="text-align: right;">1,896</td>
+</tr>
+<tr>
+<td>M3.1 V0</td>
+<td>OutdoorPortrait</td>
+<td>0.62→0.63</td>
+<td style="text-align: right;">3/7</td>
+<td style="text-align: right;">6,524</td>
+<td style="text-align: right;">98.78</td>
+<td style="text-align: right;">5,322</td>
+</tr>
+<tr>
+<td>M3.1 V1</td>
+<td>OutdoorPortrait</td>
+<td>0.38→0.38</td>
+<td style="text-align: right;">3/10</td>
+<td style="text-align: right;">11,698</td>
+<td style="text-align: right;">99.18</td>
+<td style="text-align: right;">9,166</td>
+</tr>
+<tr>
+<td>M3.1 V2</td>
+<td>OutdoorPortrait</td>
+<td>0.64→0.60</td>
+<td style="text-align: right;">3/7</td>
+<td style="text-align: right;">7,147</td>
+<td style="text-align: right;">98.60</td>
+<td style="text-align: right;">6,521</td>
+</tr>
+</tbody>
+</table>
+<h3 id="53">5.3 发现</h3>
+<p><strong>F1：在当前协议下，只有少数运行 MAE 胜 A2，没有运行两项指标同时胜。</strong> <code>m381b</code> 的 16 次模型运行中，4 次 MAE 胜 A2-sweep：9B-T V0 在 OutdoorPortrait（−0.0069，可忽略，SSIM 低 0.0009）、9B-V V2 在 OutdoorPortrait（−0.0659，SSIM −0.0003），以及 M3.1 V1/V2 在 CityStreet（−0.2413 与 −0.2613，但 SSIM 分别下降 0.0194 与 0.0164）。16 次中没有一次同时在 MAE 与 SSIM 上胜基线。尤其本地 4B/9B 模型在 CityStreet 上两项指标都未胜 A2-sweep。</p>
+<p><strong>F2：排名在批次间翻转。</strong> <code>m381</code> 中，较弱默认 A2 基线下，6/16 运行 MAE 胜 A2，3 次两项皆胜：4B V0 在 OutdoorPortrait（1.6633，SSIM 比 A2 好 0.0005）、M3.1 V0 在 OutdoorPortrait（1.6657）、9B-V V1 在 CityStreet（9.8947，SSIM +0.0017，且与后来的 A2-sweep 输出逐字节相同，见下）。同一批次中 9B-V V2 在 OutdoorPortrait 为 1.7825，比 A2 更差，尽管对应 V2 在 <code>m381b</code> 是该场景最佳模型。</p>
+<p><strong>F3：批次间波动大于报告的单格增益。</strong> 16 个匹配配置（8 模型/模式 × 2 场景）在批次间的绝对 MAE 差中位数 0.087，范围 0.004–0.404。例如 9B-V V2 在 OutdoorPortrait 从 1.7825 变到 1.6789（|Δ|=0.1036），大于它在 <code>m381b</code> 对 A2-sweep 的 −0.0659 优势；M3.1 V2 在 CityStreet 从 10.0375 变到 9.6334（|Δ|=0.4041），大于其 −0.2613 优势。每格只有一次运行，且两个批次协议和基线不同，在这个样本量下无法把表观增益与协议/运行波动区分开。</p>
+<p><strong>F4：视觉反馈在此样本中无单调效果。</strong> 9B-V 在 OutdoorPortrait：<code>m381b</code> 中 V0→V1→V2 的 MAE 为 1.7505→1.7556→1.6789，但 <code>m381</code> 中为 1.7540→1.7520→1.7825。M3.1 在 CityStreet：<code>m381b</code> 单调改善（9.9620→9.6534→9.6334），<code>m381</code> 在 V1 达峰（10.0436→9.9317→10.0375）。视觉反馈帮助 JSON 智能体这一假设看似合理，但这里未得到检验；需要训练后的策略和重复运行才能定论。</p>
+<p><strong>F5：4B 纯文本模型能以极低成本驱动闭环。</strong> 两个批次中，本地 4B V0 输出 223–256 个补全 token（<code>m381b</code> 241 与 223；<code>m381</code> 256 与 243）；本地 9B-T 记录 215–701 个补全 token。API 后端记录更大的 usage 总量（可能含提示词与图像 token）：9B-V 为 911–2067，M3.1 为 2130–9166。4B 在 <code>m381</code> 的 OutdoorPortrait 甚至取得该批次全部模型运行的最佳 MAE（1.6633，SSIM 比 A2 好 0.0005）。结合 <code>m381b</code> 结果（1.7610，略落后 A2-sweep），这是目前最清晰的迹象：小模型可以以可忽略成本扮演导演角色——即使按宽松口径计 token，它比云端模型少约一个数量级，同时质量有竞争力。</p>
+<h3 id="54">5.4 退化与重复行</h3>
+<p>公开排行榜未去重。特别地，<code>m381</code> 的 <code>m381_V1_9B-V_L3_CityStreet_r01</code> 与 <code>m381_V1_9B-V_L3_OutdoorPortrait_r01</code> 分别与基线输出 <code>m381b_A2sweep_CityStreet</code> 和 <code>m381_A2_OutdoorPortrait_r01</code> 逐字节相同（图像哈希与指标相同）：模型计划与基线计划重合。若干早期 <code>m36</code> L1/L2 行在不同模型间也重复相同指标值，说明是模型无关的基础计划。本文表格只纳入两个协议批次的规范 L3 运行；重复行应只计一次。这些观察进一步说明逐运行溯源和排行榜去重的必要性。</p>
+<h3 id="55">5.5 冻结协议之外的探索性研究</h3>
+<p>批次 <code>m381b</code> 冻结之后，我们用确定性引擎做了三组探索性研究。它们不属于 92 条规范排行榜运行，且使用不同的基础场景、预算与配置，因此数字不能与表 4 至表 6 比较。我们报告它们，是因为它们探测了主基准没有覆盖的图像类型：多种具有明显暗部细节的照片题材、一张银河照片，以及 Style-JSON 绘画。三组都是无模型调用的确定性引擎研究；它们也会改变非 LLM 基线，因此不能作为零样本 LLM 规划的新证据。这些研究的摘要 JSON 放在 <code>benchmarks/exploratory/</code> 下。</p>
+<p><strong>六题材消融与暗部感知分配。</strong> 第一项研究把两个基准场景换成六张真实照片（<code>OutdoorPortrait</code>、<code>CityStreet</code>、<code>IndoorArch</code>、<code>Forest</code>、<code>NightScene</code>、<code>Fabric</code>，长边 640），使用冻结的约 95 KB 基础场景与 167 KiB 预算。在六图平均的编码与排序消融中，旧的 16×16 重叠、仅 Y 通道、JSON 系数列表频率场给出 MAE 5.246、SSIM 0.8774、高频相关 0.8487；使用 8×8 非重叠块、高频加权排序与紧凑块编码后为 MAE 4.033、SSIM 0.9367、高频相关 0.9717。第二项研究在同一组六图上加入全局量化步长的自适应选择，并把画面按亮度分区：暗部（Y&lt;55）、中间调（55≤Y&lt;140）、高光（Y≥140）。暗部感知排序给更暗的块更大权重（上限 1.8）；带结构门控的变体再乘以跨尺度边缘持续性置信度，避免把传感器噪声也放大。表 7 给出六场景均值。自适应 q 加高频加权把平均 MAE 从固定 q=2 的 4.014 降到 3.870，在每个场景上都在逐图 17 点 q oracle 扫描的 0.003 MAE 以内。暗部感知变体全局 MAE 基本不变（3.875，+0.005），但改善暗部指标：暗部高频相关 0.9663→0.9685，暗部 MAE 3.5118→3.4791，其中 <code>CityStreet</code> 收益最大（暗部高频相关 0.9647→0.9702）。这个改动不额外花字节，数值只动了很小一点。</p>
+<p><strong>表 7 167 KiB 下的六场景探索性引擎消融</strong>（六种题材均值；不能与 <code>m381b</code> 协议比较。暗部：参考图 Y&lt;55。R0 固定 q=2.0；R2 自适应 q + 高频加权排序；R3 自适应 q + 暗部感知排序。）</p>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th style="text-align: right;">MAE↓</th>
+<th style="text-align: right;">SSIM↑</th>
+<th style="text-align: right;">高频相关↑</th>
+<th style="text-align: right;">暗部高频↑</th>
+<th style="text-align: right;">暗部 MAE↓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R0：固定 q=2.0</td>
+<td style="text-align: right;">4.0143</td>
+<td style="text-align: right;">0.9588</td>
+<td style="text-align: right;">0.9727</td>
+<td style="text-align: right;">0.9530</td>
+<td style="text-align: right;">3.6471</td>
+</tr>
+<tr>
+<td>R2：自适应，高频加权</td>
+<td style="text-align: right;">3.8701</td>
+<td style="text-align: right;">0.9662</td>
+<td style="text-align: right;">0.9800</td>
+<td style="text-align: right;">0.9663</td>
+<td style="text-align: right;">3.5118</td>
+</tr>
+<tr>
+<td>R3：自适应，暗部感知</td>
+<td style="text-align: right;">3.8754</td>
+<td style="text-align: right;">0.9664</td>
+<td style="text-align: right;">0.9797</td>
+<td style="text-align: right;">0.9685</td>
+<td style="text-align: right;">3.4791</td>
+</tr>
+</tbody>
+</table>
+<p><strong>森林作为反复出现的压力测试。</strong> 高光比逆光 <code>Forest</code> 场景在整个开发过程中一直是困难样本，我们跨多轮迭代尝试了多种方法。早期仅用图元的原型只能达到 MAE 16.34 / SSIM 0.38（63.5 KB gzip），暴露出需要共享纹理实例化与自适应预算分配。在一次较早的六题材泛化运行中，A2 在 <code>Forest</code> 上达到 MAE 4.4988 / SSIM 0.8528，而 A3 与 4B 没有改善该图（4.5336 / 0.8511 与 4.5255 / 0.8419）。随后高频研究专门针对其细枝与草地纹理：一次放宽内存的诊断为森林高频相关从 0.799 提升到 0.906；在上方六场景消融中，紧凑块编码加高频加权排序把六图平均高频相关从 0.8487 提升到 0.9717，平均 MAE 从 5.246 降到 4.033。在冻结的 <code>Forest</code> 场景上使用自适应量化步长时，MAE 从固定 q=2.0 的 2.9925 降到 q=6.0 的 2.8110（SSIM 0.9596→0.9704，高频相关 0.9707→0.9809）。暗部感知与结构门控排序对全局 MAE 影响很小（2.8214 与 2.8153），但把暗部高频相关从 0.9117 提升到 0.9162 / 0.9140；结构门控还显著压低平坦噪声探针上的噪声置信度（σ=2 时均值 0.2735→0.0033）。在风格转绘消融中，加入 constructive 笔触与各向异性 Kuwahara 把森林区域方向一致性从 0.602 提升到 0.810。这些步骤都没有在 167 KiB 下完全消除细针叶与草地的“磨砂玻璃”观感；它们改善的是不同指标，作为工程迭代记录，而不是已解决的基准。</p>
+<p><strong>星空压力测试。</strong> 小而亮的星点与大片场景争夺预算，是只按预算分配时常见的失败模式。我们在 167 与 512 KiB 下测试一张银河照片（427×640），基础是稀疏的 420 点自适应网格，比较仅 Y、YCbCr 与带 Y-DC 补偿的 RDO 变体（表 8）。167 KiB 下，加入 YCbCr 与 Y-DC 补偿把总体 MAE 从 3.97（仅 Y）降到 2.38，帐篷彩度 MAE 从 5.02 降到 1.89；前 420 行检测到的星点分层召回中，弱星（8–16 亮度差）从 0.993 升到 0.997，中等与亮星保持 1.000。512 KiB 下同一变体达到 MAE 0.71、彩度 MAE 0.40，三个星等区间召回均为 1.000；图 7 展示 167 KiB 重建结果。区域 oracle 变体把帐篷彩度 MAE 进一步降到 1.39，但弱星召回略低（0.991），体现了分配权衡。两个受控合成探针界定了这个结果的边界：在平坦暗背景上放 663 个单像素星点（167 KiB）时，低至 δ=8 的星点全部恢复（MAE 0.152）；但当同样的星点放在有灯光的夜景上方 128 行内（167 KiB，q=7.5）时，δ≥32 的星全部恢复，δ=8 与 δ=16 的弱星只剩 2.7% 与 4.8%。分层召回只度量参考峰的恢复，不惩罚虚假亮点或整体亮度偏移；这些探针是固定成本编码器测试，不是端到端 Scene IR 成绩。</p>
+<p><strong>表 8 银河照片的探索性星空测试</strong>（星点召回按参考峰亮度差分层：弱 8–16、中 16–20、亮 ≥20。“YDC”指在 YCbCr RDO 上加入 Y-DC 补偿。不属于 <code>m381b</code> 协议。）</p>
+<table>
+<thead>
+<tr>
+<th>设置</th>
+<th style="text-align: right;">MAE↓</th>
+<th style="text-align: right;">彩度 MAE↓</th>
+<th style="text-align: right;">帐篷彩度↓</th>
+<th style="text-align: right;">天空高频↑</th>
+<th style="text-align: right;">弱星召回↑</th>
+<th style="text-align: right;">中星召回↑</th>
+<th style="text-align: right;">亮星召回↑</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>167 KiB，仅 Y（R2）</td>
+<td style="text-align: right;">3.9723</td>
+<td style="text-align: right;">1.7199</td>
+<td style="text-align: right;">5.0240</td>
+<td style="text-align: right;">0.9869</td>
+<td style="text-align: right;">0.9934</td>
+<td style="text-align: right;">0.9988</td>
+<td style="text-align: right;">1.0000</td>
+</tr>
+<tr>
+<td>167 KiB，YCbCr RDO</td>
+<td style="text-align: right;">3.9038</td>
+<td style="text-align: right;">1.4846</td>
+<td style="text-align: right;">1.8647</td>
+<td style="text-align: right;">0.9841</td>
+<td style="text-align: right;">0.9886</td>
+<td style="text-align: right;">0.9964</td>
+<td style="text-align: right;">1.0000</td>
+</tr>
+<tr>
+<td>167 KiB，YCbCr RDO+YDC</td>
+<td style="text-align: right;">2.3804</td>
+<td style="text-align: right;">1.4994</td>
+<td style="text-align: right;">1.8943</td>
+<td style="text-align: right;">0.9882</td>
+<td style="text-align: right;">0.9969</td>
+<td style="text-align: right;">1.0000</td>
+<td style="text-align: right;">1.0000</td>
+</tr>
+<tr>
+<td>512 KiB，YCbCr RDO+YDC</td>
+<td style="text-align: right;">0.7128</td>
+<td style="text-align: right;">0.3963</td>
+<td style="text-align: right;">0.4007</td>
+<td style="text-align: right;">0.9990</td>
+<td style="text-align: right;">1.0000</td>
+<td style="text-align: right;">1.0000</td>
+<td style="text-align: right;">1.0000</td>
+</tr>
+</tbody>
+</table>
+<figure class="fig" id="fig7"><img src="figures/starry_167k.png" alt="图 7" loading="lazy"><figcaption><p><strong>图 7（星空）</strong>：银河照片及其 167 KiB 稀疏频率场重建（YCbCr RDO + Y-DC 补偿）：MAE 2.38（0–255），帐篷彩度 MAE 1.89，分层星点召回 0.997（弱）/1.000（中、亮）。探索性引擎结果，不属于 <code>m381b</code> 协议。</p></figcaption></figure>
+<p><strong>通过 Style JSON 的风格转绘。</strong> 6.4 节介绍的 Style-JSON 流水线先在六张照片上跑了三种变体：<code>impressionist_oil</code>、<code>cel_anime</code>，以及用一幅马蒂斯画作参考的风格参考变体。18 次运行全部通过 schema 校验，并能从保存的 <code>strokes.json</code> 确定性重放（往返重放 MAE 0.0）。平均结构指标：<code>impressionist_oil</code> 边缘 F1 0.71 / 低频亮度 SSIM 0.87；<code>cel_anime</code> 0.70 / 0.62；参考引导变体 0.71 / 0.81；每张图约 713–742 个笔触操作。这些是内部结构指标，不是人类或审美判断。赛璐珞轮廓变体的色彩偏离内容最多（平均 Lab 偏移 32.1，对比 <code>impressionist_oil</code> 的 5.0）。更新的一轮油画流派转绘将五种油画流派预设中的三种（<code>monet_impressionist</code>、<code>vangogh_expressive</code>、<code>sargent_alla_prima</code>）作用于六张照片中的三张，包括图 8 所示的高光比逆光 <code>Forest</code> 场景。9 次运行全部通过校验并可确定性重放（重放 MAE 0.0），平均边缘 F1 0.76、低频亮度 SSIM 0.89、相对内容的平均 Lab 偏移 10.2，每张图 755–1051 个笔触操作。已生成 30 件作品的匿名评测包（6 张照片 × 5 种油画流派预设）用于盲评，但本文没有报告有评分的读者研究。油画风格转绘仍在开发中：这些图片仅为效果展示，不是基准结果或质量对比。</p>
+<figure class="fig" id="fig8"><img src="figures/style_oil_schools.png" alt="图 8" loading="lazy"><figcaption><p><strong>图 8（风格）</strong>：在三张照片（肖像、高光比逆光森林、室内建筑）上的探索性 Style-JSON 油画流派转绘：原图以及 <code>monet_impressionist</code>、<code>vangogh_expressive</code>、<code>sargent_alla_prima</code>。油画风格转绘仍在开发中，本图仅为效果展示，不是基准结果。确定性笔触可重放为所示图像（重放 MAE 0.0）。只有内部结构指标，未收集人类质量评分。</p></figcaption></figure>
+<h2 id="6">6 讨论</h2>
+<h3 id="61">6.1 零样本实验确立了什么</h3>
+<p>实验确立接口可以端到端工作：4B 纯文本、9B 纯文本、9B 视觉语言与云端 VLM 都能读取紧凑观测、给出合法 JSON 计划，并驱动确定性执行器在共享字节预算内完成重建。它同时显示 4B 的规划成本可以很小（223–256 个补全 token），执行器忠实跟踪请求（<code>m381b</code> 利用率 98.5%–99.9%，几何占比保真度 ≥0.94）。它没有确立的是：零样本 JSON 原生规划在同一字节预算下优于强非 AI DCT 编解码器，甚至优于一个固定启发式分配器。零样本规划在肖像上落在调参 DCT 编解码器的同一质量带，在高频场景上有时以 SSIM 为代价改善 MAE，其单次运行差值幅度与两个协议批次间观察到的波动同量级。</p>
+<h3 id="62">6.2 为什么基线很强，以及为什么指标不一致</h3>
+<p>A2 把同样的 gzip 预算全部花在整图 DCT 系数上，这正是编解码器擅长的事；A3 进一步表明，一个简单的误差驱动 ROI 启发式已经能在没有任何模型的情况下找回空间分配的大部分收益。相反，LLM 只有少数高层控制（3 个 ROI、一个几何占比、一个量化步长），对场景没有学到的理解。在 CityStreet 这类密集场景上，云端模型的 ROI 分配能把 MAE 降下来（−0.26），但 SSIM 也下降（0.7671 对基线 0.7835）：选 ROI 框把几何集中在像素误差高的地方，却可能改变其他位置的结构统计。这种指标权衡说明，应把“击败基线”当作向量比较，同时报告 MAE、SSIM、边缘误差、字节与利用率，而不是单一标量。</p>
+<h3 id="63">6.3 评测设计教训</h3>
+<p>协议细节很重要：<code>m381</code>→<code>m381b</code> 的变化（坐标归一化、闭环 gzip 校准、移除示例锚点）让单个单元格最多偏移 0.40 MAE，并把 4B 请求的几何占比从 0.20 改成 0.60，因此任何基准主张都必须绑定冻结的协议和基线定义。单次运行统计力不足；在引用差值前至少需要 <code>r02</code>/<code>r03</code> 重复并给出均值与标准差，以及一组留出场景。基线也应更全面：默认编解码器、调参编解码器、启发式分配器，理想情况下再加上同字节预算下的标准编解码器（如 JPEG/WebP/JPEG XL），这样“AI 增益”才是针对真实率失真前沿测量，而不是单一编解码器设置。</p>
+<h3 id="64">6.4 正在做的工作与展望：风格、局部编辑与生成</h3>
+<p>第 5 节的基准只覆盖一个任务：在字节预算下修复一张参考照片。写作本文时，还有两项相邻能力正在建设中。两者都不在本文评估范围内；我们把“已经做到的”和“还没做到的”分开写。</p>
+<p><strong>通过修改 Style JSON 实现风格转绘。</strong>
+<em>已实现。</em> 物理绘画流水线由一个带版本的 Style JSON 规范（version 2.0）驱动。schema 校验器拒绝未知字段与越界值，仓库内置七套预设，覆盖油画流派与赛璐珞动画风格：<code>impressionist_oil</code>、<code>monet_impressionist</code>、<code>vangogh_expressive</code>、<code>sargent_alla_prima</code>、<code>cezanne_constructive</code>、<code>classical_glazing</code> 和 <code>cel_anime</code>。修改 JSON 字段会改变颜色映射、分割、笔刷尺寸与分阶段笔触预算、轮廓生成、语义优先级、笔触组织、图层不透明度以及罩染或 Kuwahara 设置；可选的风格参考图还能把调色板与 Lab 统计写入同一份 spec。给定一张图和一份风格 spec，确定性规划器生成分层物理笔触操作、渲染它们，并保存 <code>strokes.json</code>，其重放可复现渲染结果。单元测试覆盖 schema 拒绝、预设有效性、确定性、阶段顺序与重放一致性。已生成一个六图内部基准和一个 30 件作品的匿名评测包（6 张照片 × 5 种油画流派），用于盲评；内部基准的数值见 5.5 节。油画风格转绘分支仍在积极开发中，图 8 中的示例图片仅为效果展示。<em>未实现。</em> Style JSON 目前仍由人工或工具编写；还没有训练或基准评估让语言模型自己写或选择它。只有七套预设，而不是开放风格空间；主体与风格的适配关系只是非正式映射；风格转绘流水线不在字节预算基准之内；本文也没有报告有评分的风格质量读者研究。</p>
+<p><strong>通过修改 JSON 实现局部编辑。</strong>
+<em>已实现。</em> Scene IR 节点带语义 tag，场景可以按掩码切分为带 tag 的区域。紧凑的 <code>query_scene</code> 摘要列出 tag、节点类型、基元数量、边界框与平均颜色；<code>edit_region</code> 随后对匹配某个 tag 或节点 id 的所有节点做批量修改（亮度、冷暖、饱和度、不透明度缩放或删除），并重渲染受影响图层。对于传统笔刷图层，受影响的组会通过笔刷引擎重放。分层 <code>.ora</code> 工程可以导出，在 Krita、MyPaint 或 GIMP 中编辑后再导入继续，绘画会话也支持 undo。测试覆盖 tag 切分、摘要查询、颜色编辑、笔刷组重放与删除。<em>未实现。</em> 选区依赖已有的掩码或 tag（人脸/区域掩码，或前景/背景分割），因此尚未实现开放词表的物体选择。编辑局限于颜色、不透明度和删除；移动、替换、新增物体以及重写几何尚未作为 JSON 操作支持。把自由形式的用户请求转换为一系列局部编辑仍留给智能体，且未训练、未评估；也没有针对编辑质量或一致性的基准。</p>
+<p><strong>展望：从修复画布到生成画布。</strong>
+同一套表示同时服务重建与绘画，而且每个 JSON 动作都有确定、可精确测量的结果。一个扩展自然浮现——这里作为展望提出，而不是已证明的结果：如果训练模型写 Scene IR 与笔刷 JSON，它可以从空白或粗糙画布出发，按顺序输出计划和编辑，把当前的修复接口变成无参考生成器或程序化合成器。这样的模型还必须显式做空间决策——把区域和预算分配到哪里、改哪里——由此产生的信号也许有助于训练空间理解。今天我们并不声称已经实现其中任何一项：当前基准是参考引导、零样本的；还没有训练或评估过无参考生成模型；第 5 节也表明，即使是参考引导任务，零样本规划也尚未解决。在这套 JSON 接口上训练能否带来生成质量、空间推理收益，或两者都没有，尚未经过检验。</p>
+<h3 id="65">6.5 路线图：从零样本探测到可验证奖励训练</h3>
+<p>以下是研究路线图，没有一条是本文的实证结论：
+1. <strong>在 Scene IR 计划上做监督微调。</strong> 92 条日志运行已包含（观测、计划、渲染增量、指标）元组。可微调小模型输出合法、有用的计划，再用同一套框架测量增益。
+2. <strong>可验证奖励的 RL。</strong> 引擎对任意计划给出精确确定性奖励：MAE、SSIM、边缘误差、ROI 残差增益与 gzip 紧凑度。参照代码与数学的可验证 RL（GRPO/PPO），这使引擎可能成为 JSON 原生图像智能体的训练环境，奖励不会被学习到的裁判幻觉。由于每轮上下文释放且无状态，每个（观测、计划）对都是独立样本，状态链外置且可重放，适合并行 rollout，也避免长上下文污染。
+3. <strong>来自人机接力的因果偏好数据。</strong> 每次 <code>undo</code>、<code>edit_region</code> 以及通过 <code>--from-ora</code> 的人类 Krita/MyPaint 编辑，都产生一条轨迹（意图 → JSON 动作 → 渲染增量 → 人类修正），可用于交互式创意智能体的偏好优化（DPO）。
+4. <strong>双层字典与小模型“手”。</strong> 离线提取的结构/光照字典与笔触/纹理字典，加上轻量本地笔触生成器，是从参考引导重建走向无参考原创的提议路径。现有基准只覆盖参考引导重建；无参考生成仍是开放问题。</p>
+<h3 id="66">6.6 画家类比：适用范围与局限</h3>
+<p>第 1 节的画家工作流直觉把每种机制对应到人类绘画的一个方面：眯眼对应 4×4 网格或缩略图，注意力对应 ROI 优先级，手—笔技巧对应确定性求解器与物理笔刷引擎，退后一步对应上下文释放与外置画布状态，交接对应分层 <code>.ora</code> 交换。这个类比是设计指南，不是认知主张，并在三处失效：人类视觉是带扫视的连续中央注视，而我们的观测是固定量化网格或两张缩略图；人的感知与运动控制紧密耦合，而本系统拆成模型与求解器；这里的上下文释放比人类工作记忆更激进——我们连上一轮的理由都丢弃，只能从画布重新推导。</p>
+<h3 id="67">6.7 局限</h3>
+<p>以下局限界定本文每一条主张：
+- <strong>样本量。</strong> 两张参考照片，各渲染一张图；每个（模型、模式、场景）一次运行，无重复、无误差棒、无留出场景。无法做统计显著性检验。
+- <strong>两套协议、两套基线。</strong> <code>m381</code> 与 <code>m381b</code> 在坐标协议、校准、示例锚点和基线定义上不同；跨批次比较无效。F3 的批次间波动是协议敏感性的证据，不是固定协议的方差估计。
+- <strong>基线很强。</strong> A2-sweep 用参考图为每张图选择 DCT 量化步长，击败它是刻意设高的门槛；A3 是强零 token 启发式。反过来，<code>m381</code> 的默认 A2 较弱，使个别增益更容易出现。
+- <strong>Token 口径。</strong> 本地 MLX 行记录补全 token，API 行记录可能含提示词与图像 token 的 usage 总量；跨后端 token 比较是近似的。223–256 输出 token 的主张只适用于本地 4B 模型。
+- <strong>量化本地模型与单一解码配置。</strong> 本地模型使用 4 比特 MLX 量化，每个模式一套提示词/温度配置；除批次级协议变化外，未探索提示词敏感性与采样种子。9B-V 是社区 VLM 构建，云端模型端点可能随时变化。
+- <strong>上下文释放未做消融。</strong> 无状态、状态外置的循环是架构承诺；没有运行携带多轮历史的对照，因此其长流程收益属于推理而非实测。
+- <strong>排行榜卫生。</strong> 公开排行榜含初步行、辅助诊断和逐字节相同的重复行（5.4 节），早期 notes 中有些差值相对不同的 A2 基线计算。本文只用同批次基线的规范子集。
+- <strong>指标。</strong> MAE 与 SSIM 简单且确定，但不是完整的感知或艺术质量评估；两者都报告，而不是合成单一分数。
+- <strong>物理绘画层范围。</strong> 物理笔刷引擎只由单次最初的莫奈研究与四幅展示作品定性评估，不属于零样本基准。关于绘画质量的主张应按定性理解。</p>
+<h2 id="7">7 可复现性与更广泛影响</h2>
+<p>全部代码以 Apache-2.0 开源；基准数据、92 条日志运行（<code>leaderboard.json</code>）与数据集卡片公开；交互查看器无需安装即可回放基准阶段。本文每行表格对应 JSON 文件中的一个运行 ID，每条 <code>m381b</code> 运行还保存了表 6 复现的分配审计。5.5 节探索性研究的摘要 JSON 放在 <code>benchmarks/exploratory/</code> 下，与 92 条规范排行榜分开保存。引擎与数据集面向结构化图像表示、人机创意工作流与可验证奖励训练研究；我们认为基准本身不直接带来有害能力。两张参考照片随仓库附带以便复现；任何超出仓库的再分发，请自行确认署名与许可要求。物理绘画模块基于开源 <code>libmypaint</code> 与 OpenRaster 格式，已在仓库中致谢。</p>
+<h2 id="8">8 结论</h2>
+<p>Hydrogen Brush 尝试把像素生成器通常纠缠在一起的两件事分开：决定图像哪里需要注意力，以及真正把它渲染出来。本系统把第一件事以几个 JSON 字段的形式交给语言模型，把第二件事留在确定性引擎里；引擎状态紧凑、可审计、重放便宜。图像被降维三次（表示、观测、决策）；每一轮释放上下文，状态活在画布上而不是对话里；即使 4B 纯文本模型也能用几百 token 驱动整条流水线。</p>
+<p>在两张照片、每格一次运行的实验中，零样本模型规划并未稳定击败零 AI DCT 编解码器，也未击败简单误差驱动启发式分配器，且排名在协议批次间翻转。我们仍然贡献系统、基准协议、分配审计与完整基线记录，因为它们定义了一个可检验的接口和一条可能的路径：在确定性渲染器上做微调与可验证奖励训练、人机接力轨迹、基于字典的生成。两项初步操作——用于不同绘画流派的 Style JSON 与基于 tag 的局部编辑——把同一接口延伸向编辑，并最终指向无参考生成；两者都不在本文评估范围内。JSON 原生范式能否从可用接口变成可测量的优势，本文并未定论；本次发布让它变得可检验。</p>
+<h2 id="_6">致谢与写作声明</h2>
+<p>作者感谢 MyPaint/<code>libmypaint</code> 开发者以及 OpenRaster、Krita、GIMP 社区提供的开源绘画工具与格式。作者是独立研究者、高中物理教师和图形学爱好者；欢迎通过 GitHub 仓库提出意见与指正。</p>
+<p><strong>写作声明。</strong> 本稿的起草、编辑以及部分代码与分析使用了 AI 写作与编程助手辅助。作者在助手协助下准备了已发布的证据，并对最终内容负责；欢迎指正与建议。</p>
+</main>
+<footer class="foot">
+  Hydrogen Brush · 开源协议 Apache-2.0 · 网页版由 paper_zh.md 自动排版生成，含全部 8 幅图与 8 张表。
+</footer>
+</div>
+</body>
+</html>
