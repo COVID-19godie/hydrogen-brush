@@ -63,22 +63,25 @@ uv run python brush_cli.py anatomy render --ai gemini --session my-study --layer
 
 It outputs lossless `clay.png`, `muscle.png`, `skeleton_3d.png`, `xray.png`, `depth_16bit.png`, `normal_16bit.png`, `object_id.png`, and 2D-projected `landmarks.json` (syncable to session construction guides via `anatomy sync-guides`). See [Anatomy Studio Guide](docs/ANATOMY_STUDIO.md).
 
-## VLM Commander Benchmark & 4B / 9B Replays
+## Closed-Loop Scene IR Benchmark & 4B / 9B Replays
 
-Beyond oil painting, Hydrogen includes a closed-loop **SceneIR** benchmark evaluating how well 4B and 9B models allocate limited byte budgets (~165 KB gzip) across spatial regions:
+Beyond oil painting, Hydrogen includes a closed-loop **SceneIR** benchmark: two real photographs reconstructed under a **≈165 KiB gzip (≈169 kB)** payload budget, with a zero-AI DCT baseline (`A2`) and zero-shot 4B / 9B / cloud models that only write JSON plans.
 
-- **Dataset on Hugging Face:** [Zhang-mg/hydrogen-brush-benchmark](https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark)
-- **Side-by-side 2×2 Replays (Reference | Qwen3-4B | Qwen3.5-9B | Qwythos-9B):**
+- **Dataset & full controlled tables on Hugging Face:** [Zhang-mg/hydrogen-brush-benchmark](https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark) (raw runs: [benchmarks/leaderboard.json](https://github.com/COVID-19godie/hydrogen-brush-public/blob/main/benchmarks/leaderboard.json) in the public release repo)
+- **Side-by-side 2×2 Replays (Reference | Qwen3-4B | Qwen3.5-9B | Qwythos-9B; early `m36` batch):**
   - [CityStreet 2×2 Replay (MP4)](docs/showcase/compare_4B_9B_Qwythos_CityStreet.mp4)
   - [OutdoorPortrait 2×2 Replay (MP4)](docs/showcase/compare_4B_9B_Qwythos_OutdoorPortrait.mp4)
 
-**How the 4B/9B models actually paint (Hierarchical Tool-Use):** Models do *not* hand-write raw coordinates. Starting from a shared 95 KB base (`gradient_mesh` → `gaussian_splat` → `fiber_trace` → `frequency_field`), the model outputs a compact JSON plan selecting 2–3 ROI bounding boxes `[x0,y0,x1,y1]`, local geometry budgets, and DCT `quant_step`. The engine then runs `auto_optimize_region` inside each selected box (highlighted in yellow in the replays) followed by `fit_frequency_field` for residual detail:
+**How the 4B/9B models actually paint (Hierarchical Tool-Use):** Models do *not* hand-write raw coordinates. Starting from a shared 95 KB base (`gradient_mesh` → `gaussian_splat` → `fiber_trace` → `frequency_field`), the model outputs a compact JSON plan selecting 2–3 ROI bounding boxes `[x0,y0,x1,y1]`, local geometry budgets, and DCT `quant_step`. The engine then runs `auto_optimize_region` inside each selected box (highlighted in yellow in the replays) followed by `fit_frequency_field` for residual detail.
 
-| Model (L3) | CityStreet MAE ↓ / SSIM ↑ | OutdoorPortrait MAE ↓ / SSIM ↑ |
-|---|---|---|
-| Qwen3-4B | 10.0902 / 0.7712 | 1.7780 / 0.9691 |
-| Qwen3.5-9B | 10.5039 / 0.7437 | 1.8090 / 0.9684 |
-| Qwythos-9B (VLM) | 10.0154 / 0.7651 | 1.8580 / 0.9681 |
+**What the current evidence says (protocol batch `m381b`, tuned `A2-sweep` baseline; 2 photos × 1 run per cell, zero-shot):** 4 of 16 model runs beat A2 on MAE and 0 of 16 beat it on both MAE and SSIM. The same configurations flip across batches (4B text-only `V0` on `OutdoorPortrait`: `1.6633` in batch `m381` vs `1.7610` in `m381b`; 9B VLM `V2`: `1.6789` in `m381b` vs `1.7825` in `m381`), so this is **not yet a consistent zero-shot win over the zero-AI codec**. What it does show: a 4B text-only model can drive the full JSON→engine loop and land in the same MAE band as a tuned DCT baseline on the portrait, and every step is deterministic and re-evaluable.
+
+| Scene (batch `m381b`) | A2-sweep baseline MAE / SSIM | Best zero-shot run | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---:|---:|---:|---:|
+| OutdoorPortrait | 1.7448 / 0.9709 | 9B VLM `V2` — 1.6789 / 0.9706 | −0.0659 | −0.0003 |
+| CityStreet | 9.8947 / 0.7835 | MiniMax M3.1-Flash `V2` — 9.6334 / 0.7671 | −0.2613 | −0.0164 |
+
+Full per-run tables for both batches, run IDs, limitations and dedup notes: [Hugging Face dataset card](https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark).
 
 ## Study notes
 

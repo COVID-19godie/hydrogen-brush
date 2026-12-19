@@ -99,16 +99,25 @@ uv run python brush_cli.py anatomy sync-guides --ai gemini --session my_session 
 
 ---
 
-## 🎛️ VLM 指挥官评测与 4B / 9B 回放对比
+## 🎛️ 闭环 Scene IR 评测与 4B / 9B 回放对比
 
-除了传统油画工作流，Hydrogen 还包含面向多模态/文本模型的闭环 **SceneIR** 空间控制评测基准（~165 KB gzip 体积预算）：
+除了传统油画工作流，Hydrogen 还包含面向多模态/文本模型的闭环 **SceneIR** 评测基准：两张真实照片，在 **≈165 KiB gzip（≈169 kB）** 载荷预算下重建，带零 AI 的 DCT 基线（`A2`），4B / 9B / 云端模型均为仅写 JSON 计划的零样本运行。
 
-- **Hugging Face 评测集**：[Zhang-mg/hydrogen-brush-benchmark](https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark)
-- **2×2 同屏对比回放（原图 | Qwen3-4B | Qwen3.5-9B | Qwythos-9B）**：
+- **Hugging Face 评测集与完整受控表**：[Zhang-mg/hydrogen-brush-benchmark](https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark)（原始跑分：[benchmarks/leaderboard.json](https://github.com/COVID-19godie/hydrogen-brush-public/blob/main/benchmarks/leaderboard.json)）
+- **2×2 同屏对比回放（原图 | Qwen3-4B | Qwen3.5-9B | Qwythos-9B；早期 `m36` 批次）**：
   - [CityStreet 四宫格回放 (MP4)](docs/showcase/compare_4B_9B_Qwythos_CityStreet.mp4)
   - [OutdoorPortrait 四宫格回放 (MP4)](docs/showcase/compare_4B_9B_Qwythos_OutdoorPortrait.mp4)
 
 **4B / 9B 模型如何作画（高层决策 + 引擎拟合）**：模型并不直接手写几十万字节的坐标，而是基于统一的 95 KB 初始底座（`gradient_mesh` → `gaussian_splat` → `fiber_trace` → `frequency_field`），输出简短 JSON 指定 2～3 个局部修复框 `rois`、预算分配与 DCT `quant_step`；引擎随后在模型选中的区域内执行 `auto_optimize_region`（回放视频中的黄色选区框）并用 `fit_frequency_field` 收尾高频细节。
+
+**当前证据（协议批次 `m381b`，调优 `A2-sweep` 基线；2 张图 × 每格 1 次，零样本）**：16 个模型运行中 4 个在 MAE 上胜 A2，0 个同时在 MAE 与 SSIM 上胜 A2。同一配置在两批次间会翻转（`OutdoorPortrait` 上 4B 纯文本 `V0`：`m381` 为 `1.6633`，`m381b` 为 `1.7610`；9B 多模态 `V2`：`m381b` 为 `1.6789`，`m381` 为 `1.7825`），因此**尚不能证明零样本稳定优于纯算法编解码器**。数据支持的是：4B 纯文本模型可驱动完整 JSON→引擎闭环并落在与调优后 DCT 基线相同的 MAE 区间，且每一步确定性、可复算。
+
+| 场景（批次 `m381b`） | A2-sweep 基线 MAE / SSIM | 最佳零样本运行 | ΔMAE vs A2 | ΔSSIM vs A2 |
+|---|---:|---:|---:|---:|
+| OutdoorPortrait | 1.7448 / 0.9709 | 9B 多模态 `V2` — 1.6789 / 0.9706 | −0.0659 | −0.0003 |
+| CityStreet | 9.8947 / 0.7835 | MiniMax M3.1-Flash `V2` — 9.6334 / 0.7671 | −0.2613 | −0.0164 |
+
+两批次的逐行表、run ID、局限性与去重说明见 [Hugging Face 数据卡片](https://huggingface.co/datasets/Zhang-mg/hydrogen-brush-benchmark)。
 
 ---
 
